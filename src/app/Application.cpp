@@ -321,7 +321,10 @@ void Application::UpdateResult(const InputState& input, UpdatePipeline& update_p
  * @param update_pipeline 
  */
 void Application::UpdateGameOver(const InputState& input, UpdatePipeline& update_pipeline){
-    // TODO: 後に実装
+    // ショットキーでゲームスタート
+    if(input.IsPressed(Action::Shoot)){
+        StartNewRun(update_pipeline);
+    }
 }
 
 /**
@@ -356,7 +359,7 @@ void Application::Render(
         RenderResult(render_pipeline);
         break;
     case GameScreen::GameOver:
-        RenderGameOver(renderer, primitives);
+        RenderGameOver(render_pipeline);
         break;
     default:
         throw std::runtime_error(
@@ -418,8 +421,8 @@ void Application::RenderResult(RenderPipeline& render_pipeline){
  * @param renderer 
  * @param primitives 
  */
-void Application::RenderGameOver(Renderer& renderer, PrimitiveRenderer& primitives){
-    // TODO: 後に実装
+void Application::RenderGameOver(RenderPipeline& render_pipeline){
+    (void)render_pipeline.RenderGameOver();
 }
 
 /**

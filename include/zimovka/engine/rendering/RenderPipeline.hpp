@@ -57,6 +57,8 @@ public:
     bool RenderTitle();
     // リザルトの描画
     bool RenderResult();
+    // タイトルの描画
+    bool RenderGameOver();
     // ゲーム全体の描画処理
     void RenderFrame(
         const UpdatePipeline& gameplay,

@@ -26,7 +26,9 @@ private:
     // result
     TextTexture press_end_text_;
     TextTexture result_title_text_;
-    TextTexture result_instruction_text_;
+    TextTexture instruction_text_;
+    // gameover
+    TextTexture game_over_text_;
 public:
     // RenderPipelineで所有するのでデフォルトコンストラクタ
     GameTextOverlay() = default;    

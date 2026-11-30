@@ -113,10 +113,6 @@ void PlayerSystem::Spawn(){
         // 線形補間(Vec2演算)で画面下〜スポーン位置へ移動する
         player_.position = start + (target - start) * t;
     }
-    // 無敵時間デクリメント(スポーン演出用)
-    if(player_.invicibility_tick_remaining > 0){
-        --player_.invicibility_tick_remaining;
-    }
     return;
 }
 

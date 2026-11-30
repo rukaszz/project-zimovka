@@ -35,6 +35,7 @@ void UpdatePipeline::Initialize(float width, float height){
     world_width_  = width;
     world_height_ = height;
     // Player関係初期化
+    player_state_ = {};  // 残機をデフォルト値(3)にリセット
     player_system_.Initialize(width, height);
     player_weapon_system_.Reset();
     bomb_system_.Reset();

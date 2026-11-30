@@ -72,6 +72,20 @@ bool RenderPipeline::RenderResult(){
 }
 
 /**
+ * @brief ゲームオーバーの描画処理
+ * 
+ * @return true 
+ * @return false 
+ */
+bool RenderPipeline::RenderGameOver(){
+    // デフォルトがfalseなのでこの関数が呼ばれなくなる=show_press_startはfalseとなる
+    GameTextOverlayViewModel model{};
+    model.show_game_over = true;
+
+    return text_overlay_.Render(model);
+}
+
+/**
  * @brief 規定の順序で各種の描画処理を行う
  *
  * 処理順序は
@@ -216,7 +230,7 @@ void RenderPipeline::DrawBoss(
             // 縮小率: 残tick割合でサイズを1.0→0.0に縮める
             // defeating_duration_ticks > 0はBossSystem::Start()で保証
             const float t = static_cast<float>(boss.defeating_ticks_remaining)
-                          / static_cast<float>(boss.defeating_duration_ticks);
+                            / static_cast<float>(boss.defeating_duration_ticks);
             draw_size = { 
                 boss.render_size.x * t, 
                 boss.render_size.y * t 
@@ -399,6 +413,7 @@ void RenderPipeline::DrawHUD(const UpdatePipeline& gameplay, PrimitiveRenderer& 
     // UpdatePipelineから表示用データのスナップショットを構築する
     const auto& weapon_state  = gameplay.GetPlayerWeaponSystem().GetState();
     const auto& weapon_config = gameplay.GetPlayerWeaponSystem().GetConfig();
+    const auto& player_lives  = gameplay.GetPlayerLives();
     const auto& bomb_state    = gameplay.GetBombSystem().GetState();
 
     // リロード進捗: [0.0, 1.0]にclampしてViewModelに渡す
@@ -418,6 +433,7 @@ void RenderPipeline::DrawHUD(const UpdatePipeline& gameplay, PrimitiveRenderer& 
     hud_model.max_ammo        = weapon_config.max_ammo;
     hud_model.reloading       = weapon_state.IsReloading();
     hud_model.reload_progress = reload_progress;
+    hud_model.player_lives    = player_lives;
     hud_model.bomb_stock      = bomb_state.stock;
 
     HudRenderer hud_renderer;

@@ -87,6 +87,9 @@ public:
     const PlayerSystem& GetPlayerSystem() const noexcept{
         return player_system_;
     }
+    std::uint32_t GetPlayerLives() const noexcept{
+        return player_state_.remaining_lives;
+    }
     const EnemySystem& GetEnemySystem() const noexcept{
         return enemy_system_;
     }
