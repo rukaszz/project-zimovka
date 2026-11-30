@@ -150,11 +150,17 @@ GameplayTickEvents UpdatePipeline::UpdateTick(float dt, const InputState& input)
     events.bomb = UpdateBomb(input, raw_player_hit);
     // 被弾確定時の後処理
     if(events.bomb.hit_applied){
-        player_system_.Initialize(world_width_, world_height_);
-        enemy_bullets_.Clear();
-        player_bullets_.Clear();
-        player_weapon_system_.Reset();
-        events.player_hit = true;
+        --player_state_.remaining_lives;
+        if(player_state_.remaining_lives > 0){
+            player_system_.Initialize(world_width_, world_height_);
+            enemy_bullets_.Clear();
+            player_bullets_.Clear();
+            player_weapon_system_.Reset();
+            events.player_hit = true;
+        } else if(player_state_.remaining_lives == 0){
+            // 残機 == 0では復帰処理しない
+            events.game_over_started = true;
+        }
     }
 
     // 伝搬したイベントを返す
@@ -268,7 +274,12 @@ void UpdatePipeline::ResolveCollisions(
         boss_system_.GetBoss()
     );
     // 敵弾，敵との接触判定の結果で被弾判定を確定
-    player_hit_out = bullet_hit || contact_hit_by_enemy || contact_hit_by_boss;
+    // リスポーン無敵中はプレイヤーの被弾はスキップ
+    if(player_system_.GetPlayer().invicibility_tick_remaining > 0){
+        player_hit_out = false;
+    } else {
+        player_hit_out = bullet_hit || contact_hit_by_enemy || contact_hit_by_boss;
+    }
 }
 
 /**

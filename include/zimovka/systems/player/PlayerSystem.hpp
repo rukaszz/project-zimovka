@@ -27,12 +27,20 @@ public:
     void Initialize(float screen_width, float screen_height);
     // 更新
     void Update(float dt, const InputState& input);
+    // (リ)スポーン設定
+    void StartSpawn(float screen_width, float screen_height);
+    // リスポーン処理
+    void Spawn();
     // getter
     const Player& GetPlayer() const noexcept{
         return player_;
     }
     const Vec2& GetPlayerPosition() const noexcept{
         return player_.position;
+    }
+    [[nodiscard]]
+    const bool IsSpawning() const noexcept{
+        return player_.entering_state.entering;
     }
 };
 

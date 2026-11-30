@@ -112,6 +112,49 @@ void RenderPipeline::RenderFrame(
     );
 
     // Enemy描画
+    DrawEnemies(gameplay, sprites, primitives, textures, draw_debug_collision);
+    // Boss
+    DrawBoss(gameplay, sprites, primitives, textures, draw_debug_collision);
+    // Bullets(Player and Enemies)
+    DrawBullets(gameplay, sprites, textures);
+    // Player描画
+    DrawPlayer(gameplay, sprites, textures);
+    // Boss HPバー(プレイフィールド上部に重ねて描画)
+    DrawBossInfo(gameplay, primitives);
+    // GameTextOverlay(プレイフィールドへの文字描画)
+    DrawTextOverlay(gameplay);
+
+    // ── HUD描画 ──────────────────────────────────────────────
+    // HUD領域にクリップを切り替え
+    renderer.SetClipRect(
+        static_cast<int>(HUD_X),
+        static_cast<int>(HUD_Y),
+        static_cast<int>(HUD_WIDTH),
+        static_cast<int>(HUD_HEIGHT)
+    );
+
+    // すべての描画が終わったらクリップを解除する
+    renderer.ClearClipRect();
+}
+
+// ── 描画処理分割用関数群 ──────────────────────────────────────────────
+/**
+ * @brief 敵描画処理
+ * 
+ * @param gameplay 
+ * @param sprites 
+ * @param primitives 
+ * @param textures 
+ * @param draw_debug_collision 
+ */
+void RenderPipeline::DrawEnemies(
+    const UpdatePipeline& gameplay, 
+    SpriteRenderer& sprites, 
+    PrimitiveRenderer& primitives, 
+    const TextureStore& textures, 
+    bool draw_debug_collision
+)
+{
     for(const Enemy& enemy : gameplay.GetEnemySystem().GetEnemies()){
         if(!enemy.active){
             continue;
@@ -134,7 +177,24 @@ void RenderPipeline::RenderFrame(
             );
         }
     }
-    // Boss
+}
+/**
+ * @brief ボス描画処理
+ * 
+ * @param gameplay 
+ * @param sprites 
+ * @param primitives 
+ * @param textures 
+ * @param draw_debug_collision 
+ */
+void RenderPipeline::DrawBoss(
+    const UpdatePipeline& gameplay, 
+    SpriteRenderer& sprites, 
+    PrimitiveRenderer& primitives, 
+    const TextureStore& textures, 
+    bool draw_debug_collision
+)
+{
     if(gameplay.GetBossSystem().IsNotInactive()){
         const auto&  boss = gameplay.GetBossSystem().GetBoss();
         Vec2         draw_size  = boss.render_size;
@@ -192,6 +252,22 @@ void RenderPipeline::RenderFrame(
             );
         }
     }
+}
+/**
+ * @brief 弾描画処理
+ * 
+ * 現状は自機弾，敵弾共通
+ * 
+ * @param gameplay 
+ * @param sprites 
+ * @param textures 
+ */
+void RenderPipeline::DrawBullets(
+    const UpdatePipeline& gameplay, 
+    SpriteRenderer& sprites, 
+    const TextureStore& textures
+)
+{
     // Player Bullets
     for(const Bullet& pb : gameplay.GetPlayerBullets().GetBullets()){
         if(!pb.active){
@@ -218,71 +294,99 @@ void RenderPipeline::RenderFrame(
             }
         );
     }
-    // Player描画
+}
+/**
+ * @brief 自機描画処理
+ * 
+ * @param gameplay 
+ * @param sprites 
+ * @param textures 
+ */
+void RenderPipeline::DrawPlayer(
+    const UpdatePipeline& gameplay, 
+    SpriteRenderer& sprites, 
+    const TextureStore& textures
+)
+{
     const auto& player = gameplay.GetPlayerSystem().GetPlayer();
+    std::uint8_t player_alpha = 255;
+    if(player.invicibility_tick_remaining > 0){
+        player_alpha = ((player.invicibility_tick_remaining / 4) % 2 == 0) ? 255 : 64;
+    }
     sprites.Draw(
         textures.GetTexture(TextureId::Player),
         {   // SpriteDrawParams
             .center = player.position,
             .size   = {48.0f, 48.0f},
+            .alpha  = player_alpha,
         }
     );
-
-    // Boss HPバー(プレイフィールド上部に重ねて描画)
-    {
-        const auto& boss_sys = gameplay.GetBossSystem();
-        BossHudViewModel boss_hud;
-        // HPバー表示判定
-        const bool visible = boss_sys.IsFighting() || boss_sys.IsEntering();
-        boss_hud.visible = visible;
-        if(visible){
-            boss_hud.hp          = boss_sys.GetBoss().hp;
-            boss_hud.clear_at_hp = boss_sys.GetPhase().clear_at_hp;
-            // GetPhase()はInactive時は呼ばない※phasesが空のときクラッシュするため
-            boss_hud.max_hp      = boss_sys.IsNotInactive() ? boss_sys.GetPhase().max_hp : 0;
-        }
-        BossHudRenderer boss_hud_renderer;
-        boss_hud_renderer.Render(boss_hud, primitives);
+}
+/**
+ * @brief ボスの情報描画処理
+ * 
+ * プレイフィールド上に描画する
+ * ※現状はボスのHPバーのみ
+ * 
+ * @param gameplay 
+ * @param primitives 
+ */
+void RenderPipeline::DrawBossInfo(const UpdatePipeline& gameplay, PrimitiveRenderer& primitives){
+    const auto& boss_sys = gameplay.GetBossSystem();
+    BossHudViewModel boss_hud;
+    // HPバー表示判定
+    const bool visible = boss_sys.IsFighting() || boss_sys.IsEntering();
+    boss_hud.visible = visible;
+    if(visible){
+        boss_hud.hp          = boss_sys.GetBoss().hp;
+        boss_hud.clear_at_hp = boss_sys.GetPhase().clear_at_hp;
+        // GetPhase()はInactive時は呼ばない※phasesが空のときクラッシュするため
+        boss_hud.max_hp      = boss_sys.IsNotInactive() ? boss_sys.GetPhase().max_hp : 0;
     }
-    
-    // GameTextOverlay(プレイフィールドへの文字描画)
-    {
-        const auto& boss_sys   = gameplay.GetBossSystem();
-        const auto& phase      = gameplay.GetStagePhase();
-        const bool  in_warning = boss_sys.IsFighting() &&
-            (boss_sys.GetAttackStep() == BossAttackStep::SpecialWarning);
-        const bool  in_clear   = (phase.stage_state == StageStatement::Cleared);
-
-        GameTextOverlayViewModel overlay_view{};
-        // 警告表示
-        if(in_warning){
-            const auto& boss = boss_sys.GetBoss();
-            overlay_view.show_warning            = true;
-            // Bossのwarningの定義から表示時間を取得
-            overlay_view.warning_duration_ticks  =
-                boss_sys.GetPhase().attack_sequence[boss.attack_step_index].duration_ticks;
-            overlay_view.warning_ticks_remaining = boss.attack_step_ticks_remaining;
-        }else if(in_clear){
-            constexpr std::uint64_t duration = Stage1::STAGE_CLEAR_DURATION_TICKS;
-            const bool within_duration = phase.stage_clear_ticks_elapsed < duration;
-            overlay_view.show_stage_clear            = within_duration;
-            overlay_view.stage_clear_duration_ticks  = duration;
-            overlay_view.stage_clear_ticks_remaining =
-                within_duration ? (duration - phase.stage_clear_ticks_elapsed) : 0;
-        }
-
-        (void)text_overlay_.Render(overlay_view);
+    BossHudRenderer boss_hud_renderer;
+    boss_hud_renderer.Render(boss_hud, primitives);
+}
+/**
+ * @brief テキスト描画処理
+ * 
+ * プレイフィールド上に描画する文字列の処理
+ * 
+ * @param gameplay 
+ */
+void RenderPipeline::DrawTextOverlay(const UpdatePipeline& gameplay){
+    const auto& boss_sys   = gameplay.GetBossSystem();
+    const auto& phase      = gameplay.GetStagePhase();
+    const bool  in_warning = boss_sys.IsFighting() &&
+        (boss_sys.GetAttackStep() == BossAttackStep::SpecialWarning);
+    const bool  in_clear   = (phase.stage_state == StageStatement::Cleared);
+    // ViewへデータをセットしてRenderへ渡す
+    GameTextOverlayViewModel overlay_view{};
+    // 警告表示
+    if(in_warning){
+        const auto& boss = boss_sys.GetBoss();
+        overlay_view.show_warning            = true;
+        // Bossのwarningの定義から表示時間を取得
+        overlay_view.warning_duration_ticks  =
+            boss_sys.GetPhase().attack_sequence[boss.attack_step_index].duration_ticks;
+        overlay_view.warning_ticks_remaining = boss.attack_step_ticks_remaining;
+    }else if(in_clear){
+        constexpr std::uint64_t duration = Stage1::STAGE_CLEAR_DURATION_TICKS;
+        const bool within_duration = phase.stage_clear_ticks_elapsed < duration;
+        overlay_view.show_stage_clear            = within_duration;
+        overlay_view.stage_clear_duration_ticks  = duration;
+        overlay_view.stage_clear_ticks_remaining =
+            within_duration ? (duration - phase.stage_clear_ticks_elapsed) : 0;
     }
 
-    // ── HUD描画 ──────────────────────────────────────────────
-    // HUD領域にクリップを切り替え
-    renderer.SetClipRect(
-        static_cast<int>(HUD_X),
-        static_cast<int>(HUD_Y),
-        static_cast<int>(HUD_WIDTH),
-        static_cast<int>(HUD_HEIGHT)
-    );
-
+    (void)text_overlay_.Render(overlay_view);
+}
+/**
+ * @brief プレイフィールド外の情報描画処理
+ * 
+ * @param gameplay 
+ * @param primitives 
+ */
+void RenderPipeline::DrawHUD(const UpdatePipeline& gameplay, PrimitiveRenderer& primitives){
     // UpdatePipelineから表示用データのスナップショットを構築する
     const auto& weapon_state  = gameplay.GetPlayerWeaponSystem().GetState();
     const auto& weapon_config = gameplay.GetPlayerWeaponSystem().GetConfig();
@@ -309,8 +413,5 @@ void RenderPipeline::RenderFrame(
 
     HudRenderer hud_renderer;
     hud_renderer.Render(hud_model, primitives);
-
-    // すべての描画が終わったらクリップを解除する
-    renderer.ClearClipRect();
 }
 } // namespace zimovka

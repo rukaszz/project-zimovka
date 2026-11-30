@@ -288,7 +288,10 @@ void Application::UpdatePlaying(
     (void)run_recorder_.Record(input);  // Update前に記録
 
     const GameplayTickEvents events = update_pipeline.UpdateTick(dt, input);
-    if(events.stage_clear_finished){
+    if(events.game_over_started){
+        run_recorder_.Stop();
+        game_screen_ = GameScreen::GameOver;
+    } else if(events.stage_clear_finished){
         run_recorder_.Stop();
         game_screen_ = GameScreen::Result;
     }

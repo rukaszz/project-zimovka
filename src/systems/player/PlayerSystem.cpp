@@ -1,10 +1,12 @@
 #include "zimovka/systems/player/PlayerSystem.hpp"
 
 #include <cmath>
+#include <algorithm>
 
 #include "zimovka/rendering/Color.hpp"
 #include "zimovka/input/Action.hpp"
 #include "zimovka/rendering/PrimitiveRenderer.hpp"
+#include "zimovka/systems/player/PlayerEnteringState.hpp"
 
 namespace zimovka{
 
@@ -31,6 +33,14 @@ void PlayerSystem::Initialize(float screen_width, float screen_height){
  * @param input 
  */
 void PlayerSystem::Update(float dt, const InputState& input){
+    // 被弾時などのスポーン処理
+    if(IsSpawning()){
+        Spawn();
+    }
+    // 無敵時間のデクリメント
+    if(player_.invicibility_tick_remaining > 0){
+        --player_.invicibility_tick_remaining;
+    }
     // 移動方向ベクトル
     Vec2 dir(0.0f, 0.0f);
     // 入力処理(移動)
@@ -57,6 +67,56 @@ void PlayerSystem::Update(float dt, const InputState& input){
     player_.position += dir * (speed * dt);
     // 画面外に出るなら補正
     ClampToScreen();
+}
+
+/**
+ * @brief プレイヤーの再出現(復帰)を行う演出込みのスポーン設定用処理
+ * 
+ * @param screen_width 
+ * @param screen_height 
+ */
+void PlayerSystem::StartSpawn(float screen_width, float screen_height){
+    const Vec2 target(screen_width * 0.5f, screen_height * 0.5f);
+    const Vec2 start (screen_width * 0.5f, screen_height + player_.height);
+    // プレイヤー設定
+    player_.position = start;
+    player_.entering_state = {
+        .entering             = true, 
+        .enter_elapsed_ticks  = 0, 
+        .enter_duration_ticks = 60, // 60 ticks = 1秒 TODO: configなどで外出ししたい
+        .enter_start          = start, 
+        .enter_target         = target,
+    };
+    player_.invicibility_tick_remaining = 180;  // 3秒 TODO: configなどで外出ししたい
+}
+
+/**
+ * @brief Updateで呼ばれるリスポーン処理
+ * 
+ * この処理が実行中かどうかはIsSpawning()で判定すること
+ */
+void PlayerSystem::Spawn(){
+    // 最初に演出用時間を加算
+    ++player_.entering_state.enter_elapsed_ticks;
+    // 線形補間用時間t
+    const float t = static_cast<float>(player_.entering_state.enter_elapsed_ticks)
+                    / static_cast<float>(player_.entering_state.enter_elapsed_ticks);
+    const Vec2 start  = player_.entering_state.enter_start;
+    const Vec2 target = player_.entering_state.enter_target;
+    // 演出完了
+    if(t >= 1.0f){
+        // 補完
+        player_.position = player_.entering_state.enter_target;
+        player_.entering_state.entering = false;
+    } else {
+        // 線形補間(Vec2演算)で画面下〜スポーン位置へ移動する
+        player_.position = start + (target - start) * t;
+    }
+    // 無敵時間デクリメント(スポーン演出用)
+    if(player_.invicibility_tick_remaining > 0){
+        --player_.invicibility_tick_remaining;
+    }
+    return;
 }
 
 /**

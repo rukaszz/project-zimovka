@@ -16,6 +16,7 @@
 #include "zimovka/systems/boss/BossSystem.hpp"
 #include "zimovka/systems/pattern/PatternSystem.hpp"
 #include "zimovka/systems/player/PlayerSystem.hpp"
+#include "zimovka/systems/player/PlayerState.hpp"
 #include "zimovka/systems/player/PlayerWeaponSystem.hpp"
 #include "zimovka/rendering/PrimitiveRenderer.hpp"
 
@@ -38,6 +39,7 @@ private:
     StagePhase stage_phase_;
     // プレイヤー関連
     PlayerSystem       player_system_;
+    PlayerState        player_state_;
     PlayerWeaponSystem player_weapon_system_;
     // 敵
     EnemySystem  enemy_system_;
