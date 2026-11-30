@@ -118,7 +118,7 @@ void RenderPipeline::RenderFrame(
     // Bullets(Player and Enemies)
     DrawBullets(gameplay, sprites, textures);
     // Player描画
-    DrawPlayer(gameplay, sprites, textures);
+    DrawPlayer(gameplay, sprites, primitives, textures);
     // Boss HPバー(プレイフィールド上部に重ねて描画)
     DrawBossInfo(gameplay, primitives);
     // GameTextOverlay(プレイフィールドへの文字描画)
@@ -132,7 +132,8 @@ void RenderPipeline::RenderFrame(
         static_cast<int>(HUD_WIDTH),
         static_cast<int>(HUD_HEIGHT)
     );
-
+    // HUD描画
+    DrawHUD(gameplay, primitives);
     // すべての描画が終わったらクリップを解除する
     renderer.ClearClipRect();
 }
@@ -305,22 +306,30 @@ void RenderPipeline::DrawBullets(
 void RenderPipeline::DrawPlayer(
     const UpdatePipeline& gameplay, 
     SpriteRenderer& sprites, 
+    PrimitiveRenderer& primitives, 
     const TextureStore& textures
 )
 {
     const auto& player = gameplay.GetPlayerSystem().GetPlayer();
-    std::uint8_t player_alpha = 255;
+    std::uint8_t draw_alpha = 255;
     if(player.invicibility_tick_remaining > 0){
-        player_alpha = ((player.invicibility_tick_remaining / 4) % 2 == 0) ? 255 : 64;
+        draw_alpha = ((player.invicibility_tick_remaining / 4) % 2 == 0) ? 255 : 64;
     }
     sprites.Draw(
         textures.GetTexture(TextureId::Player),
         {   // SpriteDrawParams
             .center = player.position,
             .size   = {48.0f, 48.0f},
-            .alpha  = player_alpha,
+            .alpha  = draw_alpha,
         }
     );
+    if(player.is_focused){
+        primitives.DrawFilledCircle(
+            player.position.x, player.position.y, 
+            player.hit_radius, 
+            {255, 64, 64, 255}
+        );
+    }
 }
 /**
  * @brief ボスの情報描画処理

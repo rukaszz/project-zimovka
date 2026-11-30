@@ -43,6 +43,7 @@ private:
     void DrawPlayer(
         const UpdatePipeline& gameplay,
         SpriteRenderer&       sprites,
+        PrimitiveRenderer&    primitives,
         const TextureStore&   textures
     );
     void DrawBossInfo(const UpdatePipeline& gameplay, PrimitiveRenderer& primitives);

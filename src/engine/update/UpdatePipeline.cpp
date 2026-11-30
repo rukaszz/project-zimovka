@@ -152,7 +152,7 @@ GameplayTickEvents UpdatePipeline::UpdateTick(float dt, const InputState& input)
     if(events.bomb.hit_applied){
         --player_state_.remaining_lives;
         if(player_state_.remaining_lives > 0){
-            player_system_.Initialize(world_width_, world_height_);
+            player_system_.StartSpawn(world_width_, world_height_);
             enemy_bullets_.Clear();
             player_bullets_.Clear();
             player_weapon_system_.Reset();

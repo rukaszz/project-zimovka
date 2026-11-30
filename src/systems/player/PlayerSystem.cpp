@@ -33,6 +33,8 @@ void PlayerSystem::Initialize(float screen_width, float screen_height){
  * @param input 
  */
 void PlayerSystem::Update(float dt, const InputState& input){
+    // 低速移動状態か確認
+    player_.is_focused = input.IsHeld(zimovka::Action::Slow);
     // 被弾時などのスポーン処理
     if(IsSpawning()){
         Spawn();
@@ -61,8 +63,7 @@ void PlayerSystem::Update(float dt, const InputState& input){
         dir = dir.Normalized();
     }
     // 移動速度決定
-    const float speed = input.IsHeld(zimovka::Action::Slow)
-        ? player_.slow_speed : player_.normal_speed;
+    const float speed = player_.is_focused ? player_.slow_speed : player_.normal_speed;
     // 座標計算
     player_.position += dir * (speed * dt);
     // 画面外に出るなら補正
@@ -76,7 +77,7 @@ void PlayerSystem::Update(float dt, const InputState& input){
  * @param screen_height 
  */
 void PlayerSystem::StartSpawn(float screen_width, float screen_height){
-    const Vec2 target(screen_width * 0.5f, screen_height * 0.5f);
+    const Vec2 target(screen_width * 0.5f, screen_height * 0.8f);
     const Vec2 start (screen_width * 0.5f, screen_height + player_.height);
     // プレイヤー設定
     player_.position = start;
@@ -100,13 +101,13 @@ void PlayerSystem::Spawn(){
     ++player_.entering_state.enter_elapsed_ticks;
     // 線形補間用時間t
     const float t = static_cast<float>(player_.entering_state.enter_elapsed_ticks)
-                    / static_cast<float>(player_.entering_state.enter_elapsed_ticks);
+                    / static_cast<float>(player_.entering_state.enter_duration_ticks);
     const Vec2 start  = player_.entering_state.enter_start;
     const Vec2 target = player_.entering_state.enter_target;
     // 演出完了
     if(t >= 1.0f){
         // 補完
-        player_.position = player_.entering_state.enter_target;
+        player_.position = target;
         player_.entering_state.entering = false;
     } else {
         // 線形補間(Vec2演算)で画面下〜スポーン位置へ移動する

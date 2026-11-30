@@ -39,7 +39,7 @@ public:
         return player_.position;
     }
     [[nodiscard]]
-    const bool IsSpawning() const noexcept{
+    bool IsSpawning() const noexcept{
         return player_.entering_state.entering;
     }
 };

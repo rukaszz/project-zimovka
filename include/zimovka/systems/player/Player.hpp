@@ -26,6 +26,8 @@ struct Player{
     float hit_radius   = 4.0f;
     // 無敵時間(0: 通常状態，>0: 無敵状態)
     std::uint32_t invicibility_tick_remaining = 0;
+    // 低速移動管理用
+    bool is_focused = false;
     // スポーン時の演出関係
     PlayerEnteringState entering_state{};
 };
