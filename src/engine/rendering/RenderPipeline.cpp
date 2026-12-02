@@ -326,8 +326,8 @@ void RenderPipeline::DrawPlayer(
 {
     const auto& player = gameplay.GetPlayerSystem().GetPlayer();
     std::uint8_t draw_alpha = 255;
-    if(player.invicibility_tick_remaining > 0){
-        draw_alpha = ((player.invicibility_tick_remaining / 4) % 2 == 0) ? 255 : 64;
+    if(player.invincibility_tick_remaining > 0){
+        draw_alpha = ((player.invincibility_tick_remaining / 4) % 2 == 0) ? 255 : 64;
     }
     sprites.Draw(
         textures.GetTexture(TextureId::Player),
@@ -338,9 +338,10 @@ void RenderPipeline::DrawPlayer(
         }
     );
     if(player.is_focused){
+        const Circle hurtbox = player.GetHurtboxCircle();
         primitives.DrawFilledCircle(
-            player.position.x, player.position.y, 
-            player.hit_radius, 
+            hurtbox.center.x, hurtbox.center.y, 
+            hurtbox.radius, 
             {255, 64, 64, 255}
         );
     }

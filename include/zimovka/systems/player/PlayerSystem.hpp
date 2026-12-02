@@ -19,18 +19,21 @@ private:
     float screen_width_ = 960.0f;
     float screen_height_ = 720.0f;
 
+    // リスポーン処理
+    void UpdateSpawn();
     // 画面外に出ないようにclampする関数
     void ClampToScreen();
 
 public:
     // 初期化
     void Initialize(float screen_width, float screen_height);
+    // 無敵時間減算処理
+    void AdvanceInvinciblityTick() noexcept;
     // 更新
     void Update(float dt, const InputState& input);
     // (リ)スポーン設定
-    void StartSpawn(float screen_width, float screen_height);
-    // リスポーン処理
-    void Spawn();
+    void StartSpawn();
+
     // getter
     const Player& GetPlayer() const noexcept{
         return player_;
@@ -41,6 +44,10 @@ public:
     [[nodiscard]]
     bool IsSpawning() const noexcept{
         return player_.entering_state.entering;
+    }
+    [[nodiscard]]
+    bool IsInvincible() const noexcept{
+        return player_.invincibility_tick_remaining > 0;
     }
 };
 

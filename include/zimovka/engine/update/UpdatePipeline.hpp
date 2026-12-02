@@ -117,14 +117,18 @@ public:
     DeterministicRng::Seed GetRngSeed() const noexcept{
         return gameplay_rng_.GetSeed();
     }
-    std::uint64_t GetRngDrawCount() const noexcept{
-        return gameplay_rng_.GetDrawCount();    // Replayのデバッグ用
-    }
     std::size_t GetSpawnerNextEventIndex() const noexcept{
         return enemy_spawner_.GetNextEventIndex();
     }
     const StagePhase& GetStagePhase() const noexcept{
         return stage_phase_;
+    }
+    [[nodiscard]]
+    bool IsGameOver() const noexcept{
+        return player_state_.remaining_lives == 0;
+    }
+    std::uint64_t GetRngDrawCount() const noexcept{
+        return gameplay_rng_.GetDrawCount();    // Replayのデバッグ用
     }
 };
 

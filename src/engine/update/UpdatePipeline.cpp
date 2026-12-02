@@ -92,6 +92,11 @@ GameplayTickEvents UpdatePipeline::UpdateTick(float dt, const InputState& input)
     // 7. Collision
     // 8. State resolution
     
+    // GameOver時にゲームの状態を更新しない(早期リターン)
+    if(IsGameOver()){
+        // game_over_startedをtrueにはしない(状態が変化したわけではないため)
+        return events;
+    }
     // StageClear中は戦闘を更新しないので早期リターン
     if(stage_phase_.stage_state == StageStatement::Cleared){
         ++stage_phase_.stage_clear_ticks_elapsed;
@@ -137,6 +142,9 @@ GameplayTickEvents UpdatePipeline::UpdateTick(float dt, const InputState& input)
     // 被弾したかどうかのみを見る(raw_palyer_hitは参照で渡す)
     ResolveCollisions(raw_player_hit, events.enemy_hit, events.boss_hit, events.bullet_cancel);
 
+    // このTickでの衝突判定が終了したので無敵時間を減算
+    player_system_.AdvanceInvinciblityTick();
+
     // ボスの撃破処理をBombの被弾処理より優先する
     // Playerの被弾とボスの撃破が同時に生じたらボスの撃破を優先する
     if(events.boss_hit.defeated_boss){
@@ -151,13 +159,14 @@ GameplayTickEvents UpdatePipeline::UpdateTick(float dt, const InputState& input)
     events.bomb = UpdateBomb(input, raw_player_hit);
     // 被弾確定時の後処理
     if(events.bomb.hit_applied){
+        // まず被弾を確定
+        events.player_hit = true;
         --player_state_.remaining_lives;
         if(player_state_.remaining_lives > 0){
             player_system_.StartSpawn(world_width_, world_height_);
             enemy_bullets_.Clear();
             player_bullets_.Clear();
             player_weapon_system_.Reset();
-            events.player_hit = true;
         } else if(player_state_.remaining_lives == 0){
             // 残機 == 0では復帰処理しない
             events.game_over_started = true;
@@ -276,7 +285,7 @@ void UpdatePipeline::ResolveCollisions(
     );
     // 敵弾，敵との接触判定の結果で被弾判定を確定
     // リスポーン無敵中はプレイヤーの被弾はスキップ
-    if(player_system_.GetPlayer().invicibility_tick_remaining > 0){
+    if(player_system_.GetPlayer().invincibility_tick_remaining > 0){
         player_hit_out = false;
     } else {
         player_hit_out = bullet_hit || contact_hit_by_enemy || contact_hit_by_boss;

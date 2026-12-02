@@ -25,11 +25,16 @@ struct Player{
     // 当たり判定半径(当たり判定は円)
     float hit_radius   = 4.0f;
     // 無敵時間(0: 通常状態，>0: 無敵状態)
-    std::uint32_t invicibility_tick_remaining = 0;
+    std::uint32_t invincibility_tick_remaining = 0;
     // 低速移動管理用
     bool is_focused = false;
     // スポーン時の演出関係
     PlayerEnteringState entering_state{};
+
+    // 当たり判定getter
+    Circle GetHurtboxCircle() const noexcept {
+        return {position, hit_radius};
+    }
 };
 
 }   // namespace zimovka

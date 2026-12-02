@@ -17,12 +17,33 @@ namespace zimovka{
  * @param screen_height 
  */
 void PlayerSystem::Initialize(float screen_width, float screen_height){
+    // 引数チェック
+    if(screen_width  > 0.0f && screen_height > 0.0f
+    && std::isfinite(screen_width) && std::isfinite(screen_height))
+    {
+        throw std::runtime_error("Invalid screen size in Player initialization. ");
+    }
     // メンバ変数初期化
     screen_width_ = screen_width;
     screen_height_ = screen_height;
-    // プレイヤーは画面中心へ出す
-    player_.position.x = screen_width_ * 0.5f;
-    player_.position.y = screen_height_ * 0.8f; // 画面下方にだす
+    // Playerの全状態を初期化
+    player_ = Player{};
+    // プレイヤーは画面下方へ出す
+    player_.position = {
+        screen_width_ * 0.5f, 
+        screen_height_ * 0.8f
+    };
+}
+
+/**
+ * @brief プレイヤーの無敵時間減算処理
+ * 
+ * ※BombSystemが管理している無敵時間とは別
+ */
+void PlayerSystem::AdvanceInvinciblityTick() noexcept{
+    if(IsInvincible()){
+        --player_.invincibility_tick_remaining;
+    }
 }
 
 /**
@@ -37,11 +58,8 @@ void PlayerSystem::Update(float dt, const InputState& input){
     player_.is_focused = input.IsHeld(zimovka::Action::Slow);
     // 被弾時などのスポーン処理
     if(IsSpawning()){
-        Spawn();
-    }
-    // 無敵時間のデクリメント
-    if(player_.invicibility_tick_remaining > 0){
-        --player_.invicibility_tick_remaining;
+        UpdateSpawn();
+        return;     // リスポーン中は演出でのみ座標を更新する
     }
     // 移動方向ベクトル
     Vec2 dir(0.0f, 0.0f);
@@ -73,12 +91,10 @@ void PlayerSystem::Update(float dt, const InputState& input){
 /**
  * @brief プレイヤーの再出現(復帰)を行う演出込みのスポーン設定用処理
  * 
- * @param screen_width 
- * @param screen_height 
  */
-void PlayerSystem::StartSpawn(float screen_width, float screen_height){
-    const Vec2 target(screen_width * 0.5f, screen_height * 0.8f);
-    const Vec2 start (screen_width * 0.5f, screen_height + player_.height);
+void PlayerSystem::StartSpawn(){
+    const Vec2 target(screen_width_ * 0.5f, screen_height_ * 0.8f);
+    const Vec2 start (screen_width_ * 0.5f, screen_height_ + player_.height);
     // プレイヤー設定
     player_.position = start;
     player_.entering_state = {
@@ -88,7 +104,7 @@ void PlayerSystem::StartSpawn(float screen_width, float screen_height){
         .enter_start          = start, 
         .enter_target         = target,
     };
-    player_.invicibility_tick_remaining = 180;  // 3秒 TODO: configなどで外出ししたい
+    player_.invincibility_tick_remaining = 180;  // 3秒 TODO: configなどで外出ししたい
 }
 
 /**
@@ -96,7 +112,7 @@ void PlayerSystem::StartSpawn(float screen_width, float screen_height){
  * 
  * この処理が実行中かどうかはIsSpawning()で判定すること
  */
-void PlayerSystem::Spawn(){
+void PlayerSystem::UpdateSpawn(){
     // 最初に演出用時間を加算
     ++player_.entering_state.enter_elapsed_ticks;
     // 線形補間用時間t
