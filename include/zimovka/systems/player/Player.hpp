@@ -3,11 +3,11 @@
 
 #include <cstdint>
 
+#include "zimovka/core/Circle.hpp"
 #include "zimovka/core/Vec2.hpp"
 #include "zimovka/systems/player/PlayerEnteringState.hpp"
 
 namespace zimovka{
-
 /**
  * @brief プレイヤーの情報を管理する構造体
  * 

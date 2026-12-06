@@ -7,6 +7,7 @@
 #include "zimovka/events/PlayerWeaponEvents.hpp"
 #include "zimovka/events/BossTickEvents.hpp"
 #include "zimovka/input/InputState.hpp"
+#include "zimovka/stages/StageConfig.hpp"
 #include "zimovka/stages/StagePhase.hpp"
 #include "zimovka/systems/bullet/BulletSystem.hpp"
 #include "zimovka/systems/collision/CollisionSystem.hpp"
@@ -35,6 +36,9 @@ private:
     DeterministicRng gameplay_rng_{0};
     // 更新tick
     std::uint64_t tick_index_ = 0;
+    // ステージ設定(StartRun時に設定される)
+    std::uint64_t boss_spawn_tick_             = 0;
+    std::uint64_t stage_clear_duration_ticks_  = 0;
     // ステージ進行管理
     StagePhase stage_phase_;
     // プレイヤー関連
@@ -77,9 +81,14 @@ private:
 
 public:
     // 初期化
-    void Initialize(float width, float height);
+    void Initialize(float width, float height, const StageConfig& config);
     // 実行開始API
-    void StartRun(float width, float height, DeterministicRng::Seed seed);
+    void StartRun(
+        float width, 
+        float height, 
+        DeterministicRng::Seed seed, 
+        const StageConfig& config
+    );
     // 固定タイムステップ更新
     GameplayTickEvents UpdateTick(float dt, const InputState& input);
 
@@ -130,6 +139,7 @@ public:
     std::uint64_t GetRngDrawCount() const noexcept{
         return gameplay_rng_.GetDrawCount();    // Replayのデバッグ用
     }
+
 };
 
 }   // namespace zimovka

@@ -16,6 +16,7 @@
 #include "zimovka/rendering/PrimitiveRenderer.hpp"
 #include "zimovka/rendering/sprite/SpriteRenderer.hpp"
 #include "zimovka/rendering/texture/TextureStore.hpp"
+#include "zimovka/stages/Stage1Data.hpp"
 #include "zimovka/stages/StagePhase.hpp"
 
 #include "zimovka/debug/DebugOverlay.hpp"
@@ -217,9 +218,10 @@ void Application::ProcessEvents(){
 void Application::StartNewRun(UpdatePipeline& update_pipeline){
     constexpr auto seed = INITIAL_SEED;
     update_pipeline.StartRun(
-        ScreenLayout::PLAYFIELD_WIDTH, 
-        ScreenLayout::PLAYFIELD_HEIGHT, 
-        seed
+        ScreenLayout::PLAYFIELD_WIDTH,
+        ScreenLayout::PLAYFIELD_HEIGHT,
+        seed,
+        Stage1::MakeConfig()
     );
     run_recorder_.Start(seed);
     game_screen_ = GameScreen::Playing;

@@ -7,10 +7,10 @@ namespace zimovka{
 /**
  * @brief コンストラクタ
  *
- * @param events スポーンイベント配列のView(ライフタイムは呼び出し元が保証する)
+ * @param events スポーンイベント配列(vectorへディープコピーするためライフタイム制約なし)
  */
 EnemySpawner::EnemySpawner(std::span<const EnemySpawnEvent> events)
-    : events_{events}
+    : events_(events.begin(), events.end())
 {
     // EnemySpawnEventがtickの昇順でソートされているかチェック
     for(std::size_t i = 1; i <events_.size(); ++i){

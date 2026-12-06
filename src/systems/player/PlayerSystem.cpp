@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <algorithm>
+#include <stdexcept>
 
 #include "zimovka/rendering/Color.hpp"
 #include "zimovka/input/Action.hpp"
@@ -18,13 +19,14 @@ namespace zimovka{
  */
 void PlayerSystem::Initialize(float screen_width, float screen_height){
     // 引数チェック
-    if(screen_width  > 0.0f && screen_height > 0.0f
-    && std::isfinite(screen_width) && std::isfinite(screen_height))
+    // WindowサイドはPlayerのサイズより大きくなければならない
+    if(!(screen_width  > player_.width && screen_height > player_.height
+       && std::isfinite(screen_width) && std::isfinite(screen_height)))
     {
-        throw std::runtime_error("Invalid screen size in Player initialization. ");
+        throw std::invalid_argument("Invalid screen size in Player initialization.");
     }
     // メンバ変数初期化
-    screen_width_ = screen_width;
+    screen_width_  = screen_width;
     screen_height_ = screen_height;
     // Playerの全状態を初期化
     player_ = Player{};
@@ -40,7 +42,7 @@ void PlayerSystem::Initialize(float screen_width, float screen_height){
  * 
  * ※BombSystemが管理している無敵時間とは別
  */
-void PlayerSystem::AdvanceInvinciblityTick() noexcept{
+void PlayerSystem::AdvanceInvincibilityTick() noexcept{
     if(IsInvincible()){
         --player_.invincibility_tick_remaining;
     }

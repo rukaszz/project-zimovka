@@ -28,7 +28,7 @@ public:
     // 初期化
     void Initialize(float screen_width, float screen_height);
     // 無敵時間減算処理
-    void AdvanceInvinciblityTick() noexcept;
+    void AdvanceInvincibilityTick() noexcept;
     // 更新
     void Update(float dt, const InputState& input);
     // (リ)スポーン設定

@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <vector>
 
 #include "zimovka/systems/enemy/EnemySystem.hpp"
 #include "zimovka/events/EnemySpawnEvent.hpp"
@@ -24,12 +25,12 @@ struct EnemySpawnTickResult{
  */
 class EnemySpawner{
 private:
-    // 出現イベントはspanでviewとして受け取る
-    std::span<const EnemySpawnEvent> events_{};
+    // 出現イベントをvectorでディープコピーして保持する(ライフタイムをEnemySpawnerが所有)
+    std::vector<EnemySpawnEvent> events_;
     std::size_t next_event_index_ = 0;
 
 public:
-    // デフォルトコンストラクタ: 空のspanを持つ(UpdatePipelineのメンバ変数として持つために必要)
+    // デフォルトコンストラクタ: 空のvectorを持つ(UpdatePipelineのメンバ変数として持つために必要)
     EnemySpawner() noexcept = default;
     // span以外で引数が渡ることを防止するためにexplicit
     explicit EnemySpawner(std::span<const EnemySpawnEvent> events);

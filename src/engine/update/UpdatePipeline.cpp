@@ -21,9 +21,9 @@ namespace zimovka{
  * @param width 
  * @param height 
  */
-void UpdatePipeline::Initialize(float width, float height){
+void UpdatePipeline::Initialize(float width, float height, const StageConfig& config){
     // 引数チェック(負の値とNaNのチェック)
-    if(!std::isfinite(width) 
+    if(!std::isfinite(width)
     || !std::isfinite(height)
     || width <= 0.0f || height <= 0.0f
     )
@@ -32,8 +32,17 @@ void UpdatePipeline::Initialize(float width, float height){
             "Game play world size must be positive. "
         );
     }
+    if(config.stage_clear_duration_ticks == 0){
+        throw std::invalid_argument(
+            "Stage clear duration must be positive."
+        );
+    }
+    // boss_spawn_tick==0は許容
     world_width_  = width;
     world_height_ = height;
+    // ステージ設定を記録
+    boss_spawn_tick_            = config.boss_spawn_tick;
+    stage_clear_duration_ticks_ = config.stage_clear_duration_ticks;
     // Player関係初期化
     player_state_ = {};  // 残機をデフォルト値(3)にリセット
     player_system_.Initialize(width, height);
@@ -41,7 +50,7 @@ void UpdatePipeline::Initialize(float width, float height){
     bomb_system_.Reset();
     // 敵初期化
     enemy_system_.Clear();
-    enemy_spawner_ = EnemySpawner{Stage1::PROTOTYPE_EVENTS};
+    enemy_spawner_ = EnemySpawner{config.spawn_events};
     // ステージ
     stage_phase_.stage_state = StageStatement::Normal;
     stage_phase_.stage_clear_ticks_elapsed = 0;
@@ -52,8 +61,8 @@ void UpdatePipeline::Initialize(float width, float height){
     enemy_bullets_.Clear();
 
     // ボス設定初期化
-    // fight_tick はボスのEnteringフェーズの長さ(= 180 tick = 3秒)
-    // 出現タイミング(tick 3600)はStage1::BOSS_SPAWN_TICKで管理する
+    // entering_duration_ticks はボスのEnteringフェーズの長さ(= 180 tick = 3秒)
+    // 出現タイミングはStageConfig::boss_spawn_tickで管理する
     boss_config_.entering_duration_ticks = 180;
 }
 
@@ -65,8 +74,14 @@ void UpdatePipeline::Initialize(float width, float height){
  * @param height 
  * @param seed 
  */
-void UpdatePipeline::StartRun(float width, float height, DeterministicRng::Seed seed){
-    Initialize(width, height);
+void UpdatePipeline::StartRun(
+    float width, 
+    float height, 
+    DeterministicRng::Seed seed, 
+    const StageConfig& config
+)
+{
+    Initialize(width, height, config);
     gameplay_rng_.Reseed(seed);
     tick_index_ = 0;
 }
@@ -101,7 +116,7 @@ GameplayTickEvents UpdatePipeline::UpdateTick(float dt, const InputState& input)
     if(stage_phase_.stage_state == StageStatement::Cleared){
         ++stage_phase_.stage_clear_ticks_elapsed;
         // 演出時間を超過したらクリア完了イベントを発行
-        if(stage_phase_.stage_clear_ticks_elapsed == Stage1::STAGE_CLEAR_DURATION_TICKS){
+        if(stage_phase_.stage_clear_ticks_elapsed == stage_clear_duration_ticks_){
             events.stage_clear_finished = true; // クリア演出エンド
         }
         ++tick_index_;
@@ -123,15 +138,29 @@ GameplayTickEvents UpdatePipeline::UpdateTick(float dt, const InputState& input)
     // NOTE: 現状は強制移行，WAVE処理による移行も検討
     if(stage_phase_.stage_state == StageStatement::Normal){
         // ボス戦開始のTick
-        if(tick_index_ >= Stage1::BOSS_SPAWN_TICK){
+        if(tick_index_ >= boss_spawn_tick_){
             StartBossPhase();
         } else {
             // ボス戦Tickまでは敵をスポーンさせる
             (void)enemy_spawner_.UpdateTick(tick_index_, enemy_system_);
         }
     }
+    
+    /**
+     * @brief Player更新前の状態確認
+     * 
+     * スポーン中は
+     * - UpdatePlayer()で移動不可
+     * - was_spawningで射撃不可
+     * にしてスポーン演出tick完了→次tickで再開できるようにしている
+     * ※was_sapawningがないと1tickずれてweaponが発射できてしまう
+     */
+    const bool was_spawning = player_system_.IsSpawning();
     UpdatePlayer(dt, input);
-    events.weapon = UpdateWeapons(input);
+    // リスポーン演出中は発射しない
+    if(!was_spawning){
+        events.weapon = UpdateWeapons(input);
+    }
 
     UpdateEnemy(dt);
     (void)UpdateBoss(dt);
@@ -143,7 +172,7 @@ GameplayTickEvents UpdatePipeline::UpdateTick(float dt, const InputState& input)
     ResolveCollisions(raw_player_hit, events.enemy_hit, events.boss_hit, events.bullet_cancel);
 
     // このTickでの衝突判定が終了したので無敵時間を減算
-    player_system_.AdvanceInvinciblityTick();
+    player_system_.AdvanceInvincibilityTick();
 
     // ボスの撃破処理をBombの被弾処理より優先する
     // Playerの被弾とボスの撃破が同時に生じたらボスの撃破を優先する
@@ -163,7 +192,7 @@ GameplayTickEvents UpdatePipeline::UpdateTick(float dt, const InputState& input)
         events.player_hit = true;
         --player_state_.remaining_lives;
         if(player_state_.remaining_lives > 0){
-            player_system_.StartSpawn(world_width_, world_height_);
+            player_system_.StartSpawn();
             enemy_bullets_.Clear();
             player_bullets_.Clear();
             player_weapon_system_.Reset();
@@ -285,11 +314,9 @@ void UpdatePipeline::ResolveCollisions(
     );
     // 敵弾，敵との接触判定の結果で被弾判定を確定
     // リスポーン無敵中はプレイヤーの被弾はスキップ
-    if(player_system_.GetPlayer().invincibility_tick_remaining > 0){
-        player_hit_out = false;
-    } else {
-        player_hit_out = bullet_hit || contact_hit_by_enemy || contact_hit_by_boss;
-    }
+    player_hit_out = !player_system_.IsInvincible() 
+                  && (bullet_hit || contact_hit_by_enemy || contact_hit_by_boss);
+    
 }
 
 /**

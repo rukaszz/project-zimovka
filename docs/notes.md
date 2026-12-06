@@ -3855,3 +3855,86 @@ StartSpawn()
   - 無敵時間のタイマーが重なる
 - 無敵時間内の点滅演出
   - どのタイマーを参照するかが曖昧になる
+
+### 2026/12/04
+
+#### PlayerとWeaponについて
+
+```cpp
+/**
+ * @brief Player更新前の状態確認
+ * 
+ * スポーン中は
+ * - UpdatePlayer()で移動不可
+ * - was_spawningで射撃不可
+ * にしてスポーン演出tick完了→次tickで再開できるようにしている
+ * ※was_sapawningがないと1tickずれてweaponが発射できてしまう
+ */
+const bool was_spawning = player_system_.IsSpawning();
+UpdatePlayer(dt, input);
+// リスポーン演出中は発射しない
+if(!was_spawning){
+    events.weapon = UpdateWeapons(input);
+}
+```
+
+こうしているのは，
+
+1. リスポーン演出中
+2. 60tickまでプレイヤーは動けていない
+3. UpdatePlayerが完了していてスポーン演出が完了
+4. Playerの状態が変わった後なのでWeaponが打てる(60tick目)
+5. 61tick目でPlayerが動ける
+
+このように，演出の切れ間でPlayer関係のシステムの状態が一致しないため，was_spawningを導入している．
+
+#### StageConfigの導入
+
+これまでステージの設定(UpdatePipelineの設定)は，Stage1の設定に依存していたため，依存を分離させるためにStageConfigを導入した：
+
+```cpp
+#ifndef ZIMOVKA_STAGES_STAGECONFIG_HPP_
+#define ZIMOVKA_STAGES_STAGECONFIG_HPP_
+
+#include <cstdint>
+#include <span>
+
+#include "zimovka/events/EnemySpawnEvent.hpp"
+
+namespace zimovka{
+
+/**
+ * @brief ステージ動作のパラメータセット
+ *
+ * UpdatePipeline::StartRun()に渡す想定
+ * ボス出現タイミング・クリア演出長・敵スポーンイベント列をステージ毎に変えられる
+ * spawn_eventsが参照する配列はStartRun()の呼び出し期間中のみ有効であればよい
+ * 呼び出し後はspawn_eventsをEnemySpawnerへ渡して保持される
+ */
+struct StageConfig{
+    std::uint64_t boss_spawn_tick;
+    std::uint64_t stage_clear_duration_ticks;
+    std::span<const EnemySpawnEvent> spawn_events;
+};
+
+}   // namespace zimovka
+
+#endif  // ZIMOVKA_STAGES_STAGECONFIG_HPP_
+
+```
+
+Application〜StartRunまで次のような順序になる：
+
+```text
+Application
+↓
+Stage1::MakeConfig()
+↓
+StageConfig
+↓
+UpdatePipeline::StartRun()
+↓    
+EnemySpawner
+Boss出現タイミング
+StageClear演出時間
+```
