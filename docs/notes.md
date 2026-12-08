@@ -3938,3 +3938,49 @@ EnemySpawner
 Boss出現タイミング
 StageClear演出時間
 ```
+
+### 2026/12/06
+
+#### EnemySpawnerのスポーンイベント所有権
+
+StageConfig::spawn_eventsは`std::span<const EnemySpawnEvent>`であり，UpdatePipeline::StartRun()内でEnemySpawnerへ渡している．
+元の設計ではEnemySpawnerがこのspanをそのままstd::spanとして保持している：
+
+```cpp
+// 旧: viewとして保持(ライフタイム責任が呼び出し元にある)
+class EnemySpawner {
+    std::span<const EnemySpawnEvent> events_;
+    // ...
+    EnemySpawner(std::span<const EnemySpawnEvent> events)
+        : events_{events}  // シャローコピー(同じ参照元をみるコピー)
+    {}
+};
+```
+
+EnemySpawnerはUpdatePipelineのメンバとして，ステージ実行中ずっと events_を参照し続ける．
+一方StageConfig.hppで渡す元の配列が，関数終了後に破棄されるようなコードを書いてしまうと**ダングリングポインタ**になる．
+
+なぜこれまで問題が出なかったか：
+
+現状のStage1::PROTOTYPE_EVENTSやHitStage::EVENTSはすべてinline constexpr staticで宣言されており，インライン展開されていたため実害は出ていなかったが，設計として潜在的なバグを抱えていた状態だったということである．
+
+対処方法：
+
+EnemySpawnerのメンバを`std::vector<EnemySpawnEvent>`に変更し，コンストラクタでディープコピーするようにした：
+
+```cpp
+// 新: vectorでディープコピーし所有権をEnemySpawnerが持つ
+class EnemySpawner {
+    std::vector<EnemySpawnEvent> events_;
+    // ...
+    EnemySpawner(std::span<const EnemySpawnEvent> events)
+        : events_(events.begin(), events.end())  // deepコピー
+    {}
+};
+```
+
+これにより，呼び出し元の配列ライフタイムに依存しなくなった．
+
+コストは問題ないか：
+
+ヒープアロケーションは`StartRun()`時の1回だけ．ゲームの固定ループ(UpdateTick)では発生しないたゲームのパフォーマンスには影響しないと考えられる．

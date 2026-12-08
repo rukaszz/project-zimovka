@@ -11,7 +11,6 @@
 #include "zimovka/rendering/hud/HudRenderer.hpp"
 #include "zimovka/rendering/hud/HudViewModel.hpp"
 #include "zimovka/rendering/texture/TextureId.hpp"
-#include "zimovka/stages/Stage1Data.hpp"
 #include "zimovka/systems/boss/BossStatus.hpp"
 #include "zimovka/systems/boss/BossAttackStep.hpp"
 
@@ -394,7 +393,7 @@ void RenderPipeline::DrawTextOverlay(const UpdatePipeline& gameplay){
             boss_sys.GetPhase().attack_sequence[boss.attack_step_index].duration_ticks;
         overlay_view.warning_ticks_remaining = boss.attack_step_ticks_remaining;
     }else if(in_clear){
-        constexpr std::uint64_t duration = Stage1::STAGE_CLEAR_DURATION_TICKS;
+        const auto duration = gameplay.GetStageClearDurationTicks();
         const bool within_duration = phase.stage_clear_ticks_elapsed < duration;
         overlay_view.show_stage_clear            = within_duration;
         overlay_view.stage_clear_duration_ticks  = duration;

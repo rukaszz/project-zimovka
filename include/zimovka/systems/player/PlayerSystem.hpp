@@ -3,7 +3,6 @@
 
 #include "zimovka/input/InputState.hpp"
 #include "zimovka/systems/player/Player.hpp"
-#include "zimovka/rendering/PrimitiveRenderer.hpp"
 
 namespace zimovka{
 /**

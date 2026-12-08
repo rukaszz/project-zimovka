@@ -19,7 +19,6 @@
 #include "zimovka/systems/player/PlayerSystem.hpp"
 #include "zimovka/systems/player/PlayerState.hpp"
 #include "zimovka/systems/player/PlayerWeaponSystem.hpp"
-#include "zimovka/rendering/PrimitiveRenderer.hpp"
 
 namespace zimovka{
 /**
@@ -63,6 +62,8 @@ private:
     // 敵スポーン管理
     EnemySpawner enemy_spawner_;
 
+    // 初期化
+    void Initialize(float width, float height, const StageConfig& config);
     // 各段階のUpdate(UpdateTick()から順番に呼ばれる)
     void UpdatePlayer(float dt, const InputState& input);
     PlayerWeaponEvents UpdateWeapons(const InputState& input);
@@ -80,8 +81,6 @@ private:
     void StartBossPhase();
 
 public:
-    // 初期化
-    void Initialize(float width, float height, const StageConfig& config);
     // 実行開始API
     void StartRun(
         float width, 
@@ -139,7 +138,11 @@ public:
     std::uint64_t GetRngDrawCount() const noexcept{
         return gameplay_rng_.GetDrawCount();    // Replayのデバッグ用
     }
-
+    // StageConfigの参照用
+    [[nodiscard]]
+    std::uint64_t GetStageClearDurationTicks() const noexcept {
+        return stage_clear_duration_ticks_;
+    }
 };
 
 }   // namespace zimovka

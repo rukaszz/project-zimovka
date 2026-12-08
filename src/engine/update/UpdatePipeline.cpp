@@ -10,8 +10,6 @@
 #include "zimovka/events/BossTickEvents.hpp"
 #include "zimovka/systems/bomb/PlayerBombEvents.hpp"
 #include "zimovka/systems/boss/BossConfig.hpp"
-#include "zimovka/rendering/PrimitiveRenderer.hpp"
-#include "zimovka/stages/Stage1Data.hpp"
 
 namespace zimovka{
 /**
@@ -114,12 +112,16 @@ GameplayTickEvents UpdatePipeline::UpdateTick(float dt, const InputState& input)
     }
     // StageClear中は戦闘を更新しないので早期リターン
     if(stage_phase_.stage_state == StageStatement::Cleared){
+        // クリア演出完了後はtickを増やさない
+        if(stage_phase_.stage_clear_ticks_elapsed >= stage_clear_duration_ticks_){
+            return events;
+        }
         ++stage_phase_.stage_clear_ticks_elapsed;
         // 演出時間を超過したらクリア完了イベントを発行
         if(stage_phase_.stage_clear_ticks_elapsed == stage_clear_duration_ticks_){
             events.stage_clear_finished = true; // クリア演出エンド
         }
-        ++tick_index_;
+        ++tick_index_;  // クリア演出中のみtickは増やす
         return events;
     }
     // ボスの敗北演出中の処理

@@ -4,10 +4,7 @@
 #include <algorithm>
 #include <stdexcept>
 
-#include "zimovka/rendering/Color.hpp"
 #include "zimovka/input/Action.hpp"
-#include "zimovka/rendering/PrimitiveRenderer.hpp"
-#include "zimovka/systems/player/PlayerEnteringState.hpp"
 
 namespace zimovka{
 
