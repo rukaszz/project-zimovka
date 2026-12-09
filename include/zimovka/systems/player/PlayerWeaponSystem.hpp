@@ -18,7 +18,9 @@ private:
     PlayerWeaponState state_;
     // リロードを開始する
     void StartReload(PlayerWeaponEvents& events) noexcept;
-
+    // リロードの完了処理
+    void CompleteReload(PlayerWeaponEvents& events) noexcept;
+    
 public:
     // PlayerWeaponConfigのみ受け取るようにexplicit
     explicit PlayerWeaponSystem(PlayerWeaponConfig config = {});
@@ -36,6 +38,12 @@ public:
     }
     const PlayerWeaponState& GetState() const noexcept{
         return state_;
+    }
+    [[nodiscard]]
+    bool CanReload() const noexcept{
+        return !state_.IsReloading()
+            && state_.ammo < config_.max_ammo
+            && state_.reserve_ammo > 0;
     }
 };
 

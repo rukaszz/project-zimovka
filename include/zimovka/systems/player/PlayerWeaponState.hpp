@@ -12,6 +12,8 @@ namespace zimovka{
 struct PlayerWeaponState{
     // 残弾
     std::uint32_t ammo = 0;
+    // リロードに利用できる予備弾薬
+    std::uint32_t reserve_ammo = 0;
     // 発射/リロードなどのクールダウン処理の残tick
     std::uint32_t cooldown_ticks_remaining = 0;
     std::uint32_t reload_ticks_remaining   = 0;

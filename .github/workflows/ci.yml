@@ -85,6 +85,7 @@ jobs:
 #### Squash merge(featureの複数のコミットを1つにまとめてコミットする)や
 #### Rebase merge(featureの各コミットをmainへ順番に適用する)は必要であれば使う
 ### マージしたらfeatureは削除して整理してOK
+#### もしもCIが失敗したら再度add→commit→push
 ## 5. 次の作業へ
 ### $ git switch main # mainブランチに変える
 ### $ git pull origin main  # マージ後の最新状態を取り込む

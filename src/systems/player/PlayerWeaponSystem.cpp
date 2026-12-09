@@ -1,5 +1,6 @@
 #include "zimovka/systems/player/PlayerWeaponSystem.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
@@ -76,6 +77,24 @@ void PlayerWeaponSystem::StartReload(PlayerWeaponEvents& events) noexcept{
     // リロード時間設定
     state_.reload_ticks_remaining = config_.reload_duration_ticks;
     events.reload_started = true;   // 参照しているのでtrueが設定される
+}
+
+/**
+ * @brief リロード処理
+ * 完了はイベント経由で通知する
+ * 
+ * @param events 
+ */
+void PlayerWeaponSystem::CompleteReload(PlayerWeaponEvents& events) noexcept{
+    // マガジン空き容量
+    const auto missing_ammo = config_.max_ammo - state_.ammo;
+    // 予備弾薬から移送する弾数(minなので空き容量>予備弾薬でもリロード可能)
+    const auto transfer_ammo = std::min(missing_ammo, state_.reserve_ammo);
+    // 弾薬を移送
+    state_.ammo += transfer_ammo;
+    state_.reserve_ammo -= transfer_ammo;
+    // 完了を通知
+    events.reload_completed = true;
 }
 
 /**

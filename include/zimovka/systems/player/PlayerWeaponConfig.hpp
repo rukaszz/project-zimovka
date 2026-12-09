@@ -15,6 +15,10 @@ namespace zimovka{
 struct PlayerWeaponConfig{
     // 最大弾数
     std::uint32_t max_ammo = 6;
+    // Run開始時の予備弾薬
+    std::uint32_t initial_reserve_ammo = 60;
+    // 保持可能な最大予備弾薬
+    std::uint32_t max_reserve_ammo = 120;
     // クールダウンなどの時間はTick(ゲームループ基準の間隔)で管理する
     // 連続射撃抑制用のクールダウン
     std::uint32_t shot_cooldown_ticks = 8;
