@@ -91,7 +91,7 @@ private:
         RenderPipeline&     render_pipeline
     );
     void RenderResult(RenderPipeline& render_pipeline);
-    void RenderGameOver(Renderer& renderer, PrimitiveRenderer& primitives);
+    void RenderGameOver(RenderPipeline& render_pipeline);
     // fpsキャップ
     void CapFrameRate(std::chrono::steady_clock::time_point frame_start_ms);
     // デバッグ情報をdebug_acc_からdebug_stats_へ書き出す

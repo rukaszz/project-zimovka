@@ -26,7 +26,14 @@ private:
     // result
     TextTexture press_end_text_;
     TextTexture result_title_text_;
-    TextTexture result_instruction_text_;
+    TextTexture instruction_text_;
+    // gameover
+    TextTexture game_over_text_;
+
+    // GameOver/Resultの描画処理を共通化
+    // NOTE: 一時的なもの
+    bool RenderEndScreen(TextTexture& title_texture, const char* title);
+
 public:
     // RenderPipelineで所有するのでデフォルトコンストラクタ
     GameTextOverlay() = default;    

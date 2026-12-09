@@ -6,6 +6,7 @@
 #include <numbers>
 
 #include "zimovka/events/EnemySpawnEvent.hpp"
+#include "zimovka/stages/StageConfig.hpp"
 #include "zimovka/systems/enemy/EnemyAttackPattern.hpp"
 
 namespace zimovka{
@@ -484,6 +485,18 @@ inline constexpr std::array<EnemySpawnEvent, 30> PROTOTYPE_EVENTS{{
     },
 
 }};
+
+/**
+ * @brief Stage1のデフォルト設定を返す
+ * 
+ */
+inline zimovka::StageConfig MakeConfig(){
+    return {
+        .boss_spawn_tick            = BOSS_SPAWN_TICK,
+        .stage_clear_duration_ticks = STAGE_CLEAR_DURATION_TICKS,
+        .spawn_events               = PROTOTYPE_EVENTS,
+    };
+}
 
 } // namespace Stage1
 } // namespace zimovka

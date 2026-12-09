@@ -24,10 +24,7 @@ bool CollisionSystem::CheckPlayerHitByBullets(
 )
 {
     // プレイヤーの中心座標を取得
-    const Circle player_circle{
-        player.position, 
-        player.hit_radius
-    };
+    const Circle player_circle = player.GetHurtboxCircle();
     // bullets走査
     for(const Bullet& bullet : bullets.GetBullets()){
         // 非活性はスキップ
@@ -188,7 +185,7 @@ BulletCancelEvents CollisionSystem::ResolvePlayerBulletsVsEnemyBullets(
 
 /**
  * @brief プレイヤーと敵の衝突判定
- * 被弾し祭の処理はBombSystemへ移譲している(UpdatePipeline::ResolveCollision()で解決)
+ * 被弾した際の処理はBombSystemへ移譲している(UpdatePipeline::ResolveCollision()で解決)
  * 
  * @param player 
  * @param enemies 
@@ -201,10 +198,7 @@ bool CollisionSystem::CheckPlayerHitByEnemies(
 )
 {
     // 判定用の変数用意
-    const Circle player_circle{
-        player.position, 
-        player.hit_radius
-    };
+    const Circle player_circle = player.GetHurtboxCircle();
     // enemy_list走査
     // Playerの敵への接触ではEnemyを非活性にしないため，インデックスを用いない
     for(const Enemy& e : enemies.GetEnemies()){
@@ -240,10 +234,7 @@ bool CollisionSystem::CheckPlayerHitByBoss(
     if(boss.status != BossStatus::Fighting){
         return false;
     }
-    const Circle player_circle{
-        player.position, 
-        player.hit_radius
-    };
+    const Circle player_circle = player.GetHurtboxCircle();
     // 接触判定
     ++collision_stats_.player_vs_boss_checks;
     if(CollisionUtilities::Intersects(
@@ -256,7 +247,7 @@ bool CollisionSystem::CheckPlayerHitByBoss(
 }
 
 /**
- * @brief 
+ * @brief 自機弾とボスの接触判定
  * 
  * @param player_bullets 
  * @param boss_system 

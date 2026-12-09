@@ -3800,3 +3800,187 @@ Result(ここは記録しない)
 テストはしない．理由としてはRun()にゲームロジックが集中しており，Google testでユニットテストが難しいため．また状態遷移自体は単純でありゲームプレイテストで確認が十分に可能かつ，各サブシステムはテストしている．
 
 そのため，テストはせずに手動プレイで確認する方針で現時点は進める．
+
+### 2026/11/29
+
+#### Playerのリスポーンについて
+
+状態遷移の契約は次の通り定めている．Bombによる無敵，被弾による無敵が混在しており，適宜整理する必要がある：
+
+```text
+被弾確定
+    ↓
+残機を1減らす
+    ↓
+残機あり
+    ↓
+StartSpawn()
+    ↓
+60tickのリスポーン演出
+    │
+    │ 通常移動なし(約1秒)
+    │ 通常移動可能
+    │ 当たり判定なし
+    │ 射撃あり
+    │ ボムあり
+    ↓
+リスポーン完了
+    ↓
+通常移動・射撃を再開
+    │
+    │ 残り120tickの無敵時間
+    ↓
+通常の戦闘状態へ
+```
+
+リスポーン演出中は次のような状態を維持したい：
+
+- 移動は少しだけ演出上強制する
+- 射撃可能
+- 当たり判定なし(無敵)
+- ボム可能
+  - ボムは要調整
+  - 喰らいボムを狙ってミスで消費してしまうなら止めたい
+
+### 2026/11/30
+
+#### Playerの無敵状態の管理が2つある件について
+
+現状，BombSystemが管理する無敵時間と，Playerが持っている無敵時間の2種類がある．しかしそれらを統合する必要はないと考えている．理由としては，統合するとPlayerをBombSystemが管理するために参照する必要があり，依存度が上がることが挙げられる．
+
+また，無敵状態の発生要因が明確に分かれており，ボムを使ったときの無敵時間と被弾時の無敵時間は全く別のものであり双方に影響しない．そのため，現状は影響がないとして許容する．ただし，将来的に次のような要素を実装する場合は，汎用的な状態管理システムを導入する必要があると認識している：
+
+- アイテムによる無敵：第3の無敵時間
+- 近接攻撃時の一時的な無敵：攻撃状態，被弾判定が複雑
+  - 無敵時間のタイマーが重なる
+- 無敵時間内の点滅演出
+  - どのタイマーを参照するかが曖昧になる
+
+### 2026/12/04
+
+#### PlayerとWeaponについて
+
+```cpp
+/**
+ * @brief Player更新前の状態確認
+ * 
+ * スポーン中は
+ * - UpdatePlayer()で移動不可
+ * - was_spawningで射撃不可
+ * にしてスポーン演出tick完了→次tickで再開できるようにしている
+ * ※was_sapawningがないと1tickずれてweaponが発射できてしまう
+ */
+const bool was_spawning = player_system_.IsSpawning();
+UpdatePlayer(dt, input);
+// リスポーン演出中は発射しない
+if(!was_spawning){
+    events.weapon = UpdateWeapons(input);
+}
+```
+
+こうしているのは，
+
+1. リスポーン演出中
+2. 60tickまでプレイヤーは動けていない
+3. UpdatePlayerが完了していてスポーン演出が完了
+4. Playerの状態が変わった後なのでWeaponが打てる(60tick目)
+5. 61tick目でPlayerが動ける
+
+このように，演出の切れ間でPlayer関係のシステムの状態が一致しないため，was_spawningを導入している．
+
+#### StageConfigの導入
+
+これまでステージの設定(UpdatePipelineの設定)は，Stage1の設定に依存していたため，依存を分離させるためにStageConfigを導入した：
+
+```cpp
+#ifndef ZIMOVKA_STAGES_STAGECONFIG_HPP_
+#define ZIMOVKA_STAGES_STAGECONFIG_HPP_
+
+#include <cstdint>
+#include <span>
+
+#include "zimovka/events/EnemySpawnEvent.hpp"
+
+namespace zimovka{
+
+/**
+ * @brief ステージ動作のパラメータセット
+ *
+ * UpdatePipeline::StartRun()に渡す想定
+ * ボス出現タイミング・クリア演出長・敵スポーンイベント列をステージ毎に変えられる
+ * spawn_eventsが参照する配列はStartRun()の呼び出し期間中のみ有効であればよい
+ * 呼び出し後はspawn_eventsをEnemySpawnerへ渡して保持される
+ */
+struct StageConfig{
+    std::uint64_t boss_spawn_tick;
+    std::uint64_t stage_clear_duration_ticks;
+    std::span<const EnemySpawnEvent> spawn_events;
+};
+
+}   // namespace zimovka
+
+#endif  // ZIMOVKA_STAGES_STAGECONFIG_HPP_
+
+```
+
+Application〜StartRunまで次のような順序になる：
+
+```text
+Application
+↓
+Stage1::MakeConfig()
+↓
+StageConfig
+↓
+UpdatePipeline::StartRun()
+↓    
+EnemySpawner
+Boss出現タイミング
+StageClear演出時間
+```
+
+### 2026/12/06
+
+#### EnemySpawnerのスポーンイベント所有権
+
+StageConfig::spawn_eventsは`std::span<const EnemySpawnEvent>`であり，UpdatePipeline::StartRun()内でEnemySpawnerへ渡している．
+元の設計ではEnemySpawnerがこのspanをそのままstd::spanとして保持している：
+
+```cpp
+// 旧: viewとして保持(ライフタイム責任が呼び出し元にある)
+class EnemySpawner {
+    std::span<const EnemySpawnEvent> events_;
+    // ...
+    EnemySpawner(std::span<const EnemySpawnEvent> events)
+        : events_{events}  // シャローコピー(同じ参照元をみるコピー)
+    {}
+};
+```
+
+EnemySpawnerはUpdatePipelineのメンバとして，ステージ実行中ずっと events_を参照し続ける．
+一方StageConfig.hppで渡す元の配列が，関数終了後に破棄されるようなコードを書いてしまうと**ダングリングポインタ**になる．
+
+なぜこれまで問題が出なかったか：
+
+現状のStage1::PROTOTYPE_EVENTSやHitStage::EVENTSはすべてinline constexpr staticで宣言されており，インライン展開されていたため実害は出ていなかったが，設計として潜在的なバグを抱えていた状態だったということである．
+
+対処方法：
+
+EnemySpawnerのメンバを`std::vector<EnemySpawnEvent>`に変更し，コンストラクタでディープコピーするようにした：
+
+```cpp
+// 新: vectorでディープコピーし所有権をEnemySpawnerが持つ
+class EnemySpawner {
+    std::vector<EnemySpawnEvent> events_;
+    // ...
+    EnemySpawner(std::span<const EnemySpawnEvent> events)
+        : events_(events.begin(), events.end())  // deepコピー
+    {}
+};
+```
+
+これにより，呼び出し元の配列ライフタイムに依存しなくなった．
+
+コストは問題ないか：
+
+ヒープアロケーションは`StartRun()`時の1回だけ．ゲームの固定ループ(UpdateTick)では発生しないたゲームのパフォーマンスには影響しないと考えられる．

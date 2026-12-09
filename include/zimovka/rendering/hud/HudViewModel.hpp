@@ -17,7 +17,8 @@ struct HudViewModel{
     bool  reloading       = false;
     float reload_progress = 0.0f;  // [0.0, 1.0] RenderPipeline でclamp済み
 
-    std::uint32_t bomb_stock = 0;
+    std::uint32_t player_lives = 0;
+    std::uint32_t bomb_stock   = 0;
 };
 } // namespace zimovka
 

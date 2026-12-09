@@ -10,6 +10,7 @@
 #include "zimovka/engine/update/UpdatePipeline.hpp"
 #include "zimovka/input/InputState.hpp"
 #include "zimovka/stages/Stage1Data.hpp"
+#include "TestStage1Data.hpp"
 #include "zimovka/systems/boss/BossAttackSequenceDef.hpp"
 #include "zimovka/systems/boss/BossAttackStep.hpp"
 #include "zimovka/systems/boss/BossConfig.hpp"
@@ -852,17 +853,15 @@ TEST(BossSystemTest, Defeating_ReturnsAnimationCompleteAtZero){
 TEST(UpdatePipelineBossTest, StageBossTransition_StartsOnce){
     UpdatePipeline pipeline;
     InputState no_input{};
-    pipeline.StartRun(640.0f, 720.0f, 42);
+    // TestStage1: BOSS_SPAWN_TICK=0, 通常敵なし
+    // → ゲームオーバーなしで 1 tick 目の UpdateTick でボスが出現する
+    pipeline.StartRun(640.0f, 720.0f, 42, TestStage1::MakeConfig());
     const float dt = 1.0f / 60.0f;
 
-    // BOSS_SPAWN_TICK回呼ぶとtick_index_ = BOSS_SPAWN_TICKになる
-    // この時点ではまだボスは出現しない
-    for(std::uint64_t i = 0; i < zimovka::Stage1::BOSS_SPAWN_TICK; ++i){
-        pipeline.UpdateTick(dt, no_input);
-    }
+    // StartRun 直後(UpdateTick 未呼び出し): まだボスは出現していない
     EXPECT_FALSE(pipeline.GetBossSystem().IsNotInactive());
 
-    // もう1tickでボス出現(StartBossPhase()が呼ばれる)
+    // 1 tick更新: tick_index_=0 >= BOSS_SPAWN_TICK=0 → ボス出現(StartBossPhase()が呼ばれる)
     pipeline.UpdateTick(dt, no_input);
     EXPECT_TRUE(pipeline.GetBossSystem().IsNotInactive());
 
@@ -971,10 +970,10 @@ bool AdvancePipelineToDefeating(UpdatePipeline& pipeline){
     InputState no_input{};
     const std::uint32_t shoot_bit = zimovka::ActionBit(zimovka::Action::Shoot);
     InputState shoot_input = InputState::FromBits(shoot_bit, shoot_bit, 0);
-    // Normal フェーズ: BOSS_SPAWN_TICK まで進める
-    for(std::uint64_t i = 0; i <= zimovka::Stage1::BOSS_SPAWN_TICK; ++i){
-        pipeline.UpdateTick(dt, no_input);
-    }
+    // TestStage1: BOSS_SPAWN_TICK=0, 通常敵なし
+    // → ゲームオーバーなしで 1 tick 目の UpdateTick でボスが出現する
+    pipeline.StartRun(640.0f, 720.0f, 42, TestStage1::MakeConfig());
+    pipeline.UpdateTick(dt, no_input); // tick_index=1 → StartBossPhaseを発火
     // Boss フェーズ: SHOOTを押し続けてボスを撃破
     constexpr std::uint64_t TIMEOUT = 5000;
     for(std::uint64_t i = 0; i < TIMEOUT; ++i){
@@ -998,10 +997,9 @@ bool AdvancePipelineToCleared(UpdatePipeline& pipeline){
     InputState no_input{};
     const std::uint32_t shoot_bit = zimovka::ActionBit(zimovka::Action::Shoot);
     InputState shoot_input = InputState::FromBits(shoot_bit, shoot_bit, 0);
-    // Normal フェーズ
-    for(std::uint64_t i = 0; i <= zimovka::Stage1::BOSS_SPAWN_TICK; ++i){
-        pipeline.UpdateTick(dt, no_input);
-    }
+    // TestStage1: BOSS_SPAWN_TICK=1, 通常敵なし
+    pipeline.StartRun(640.0f, 720.0f, 42, TestStage1::MakeConfig());
+    pipeline.UpdateTick(dt, no_input); // tick_index=1 → StartBossPhaseを発火
     // Boss フェーズ → Cleared まで
     constexpr std::uint64_t TIMEOUT = 5500;
     for(std::uint64_t i = 0; i < TIMEOUT; ++i){
@@ -1023,7 +1021,6 @@ bool AdvancePipelineToCleared(UpdatePipeline& pipeline){
  */
 TEST(UpdatePipelineBossTest, Defeating_StopsCombatUpdates){
     UpdatePipeline pipeline;
-    pipeline.StartRun(640.0f, 720.0f, 42);
     ASSERT_TRUE(AdvancePipelineToDefeating(pipeline));
     // この時点でボスはDefeating状態
     ASSERT_TRUE(pipeline.GetBossSystem().IsDefeating());
@@ -1057,7 +1054,6 @@ TEST(UpdatePipelineBossTest, Defeating_StopsCombatUpdates){
  */
 TEST(UpdatePipelineBossTest, Cleared_StopsCombatUpdates){
     UpdatePipeline pipeline;
-    pipeline.StartRun(640.0f, 720.0f, 42);
     ASSERT_TRUE(AdvancePipelineToCleared(pipeline));
     ASSERT_EQ(pipeline.GetStagePhase().stage_state, StageStatement::Cleared);
 
@@ -1092,12 +1088,11 @@ TEST(UpdatePipelineBossTest, Cleared_StopsCombatUpdates){
  */
 TEST(UpdatePipelineBossTest, StartRun_ResetsStageState){
     UpdatePipeline pipeline;
-    pipeline.StartRun(640.0f, 720.0f, 42);
     ASSERT_TRUE(AdvancePipelineToCleared(pipeline));
     ASSERT_EQ(pipeline.GetStagePhase().stage_state, StageStatement::Cleared);
 
-    // 再実行
-    pipeline.StartRun(640.0f, 720.0f, 42);
+    // 再実行: Normal 状態に戻ることを確認
+    pipeline.StartRun(640.0f, 720.0f, 42, zimovka::Stage1::MakeConfig());
     EXPECT_EQ(pipeline.GetStagePhase().stage_state, StageStatement::Normal);
     EXPECT_EQ(pipeline.GetStagePhase().stage_clear_ticks_elapsed, 0u);
     EXPECT_FALSE(pipeline.GetBossSystem().IsNotInactive());

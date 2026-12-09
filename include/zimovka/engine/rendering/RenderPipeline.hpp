@@ -2,6 +2,7 @@
 #define ZIMOVKA_ENGINE_RENDERING_RENDERPIPELINE_HPP_
 
 #include <SDL2/SDL.h>
+#include <concepts>
 
 #include "zimovka/engine/update/UpdatePipeline.hpp"
 #include "zimovka/rendering/Renderer.hpp"
@@ -19,6 +20,36 @@ class RenderPipeline{
 private:
     GameTextOverlay text_overlay_;  // TTF_Fontを所有する
 
+    // RenderFrameの処理分割
+    void DrawEnemies(
+        const UpdatePipeline& gameplay,
+        SpriteRenderer&       sprites,
+        PrimitiveRenderer&    primitives,
+        const TextureStore&   textures,
+        bool draw_debug_collision
+    );
+    void DrawBoss(
+        const UpdatePipeline& gameplay,
+        SpriteRenderer&       sprites,
+        PrimitiveRenderer&    primitives,
+        const TextureStore&   textures,
+        bool draw_debug_collision    
+    );
+    void DrawBullets(
+        const UpdatePipeline& gameplay,
+        SpriteRenderer&       sprites,
+        const TextureStore&   textures
+    );
+    void DrawPlayer(
+        const UpdatePipeline& gameplay,
+        SpriteRenderer&       sprites,
+        PrimitiveRenderer&    primitives,
+        const TextureStore&   textures
+    );
+    void DrawBossInfo(const UpdatePipeline& gameplay, PrimitiveRenderer& primitives);
+    void DrawTextOverlay(const UpdatePipeline& gameplay);
+    void DrawHUD(const UpdatePipeline& gameplay, PrimitiveRenderer& primitives);
+
 public:
     // フォントの読み込み等を含めた初期化
     void Initialize(SDL_Renderer* renderer, const std::string& font_path);
@@ -26,6 +57,8 @@ public:
     bool RenderTitle();
     // リザルトの描画
     bool RenderResult();
+    // タイトルの描画
+    bool RenderGameOver();
     // ゲーム全体の描画処理
     void RenderFrame(
         const UpdatePipeline& gameplay,
@@ -35,7 +68,6 @@ public:
         const TextureStore&   textures,
         bool draw_debug_collision
     );
-
 };
 } // namespace zimovka
 

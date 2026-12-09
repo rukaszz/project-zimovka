@@ -16,6 +16,7 @@
 #include "zimovka/rendering/PrimitiveRenderer.hpp"
 #include "zimovka/rendering/sprite/SpriteRenderer.hpp"
 #include "zimovka/rendering/texture/TextureStore.hpp"
+#include "zimovka/stages/Stage1Data.hpp"
 #include "zimovka/stages/StagePhase.hpp"
 
 #include "zimovka/debug/DebugOverlay.hpp"
@@ -217,9 +218,10 @@ void Application::ProcessEvents(){
 void Application::StartNewRun(UpdatePipeline& update_pipeline){
     constexpr auto seed = INITIAL_SEED;
     update_pipeline.StartRun(
-        ScreenLayout::PLAYFIELD_WIDTH, 
-        ScreenLayout::PLAYFIELD_HEIGHT, 
-        seed
+        ScreenLayout::PLAYFIELD_WIDTH,
+        ScreenLayout::PLAYFIELD_HEIGHT,
+        seed,
+        Stage1::MakeConfig()
     );
     run_recorder_.Start(seed);
     game_screen_ = GameScreen::Playing;
@@ -288,7 +290,10 @@ void Application::UpdatePlaying(
     (void)run_recorder_.Record(input);  // Update前に記録
 
     const GameplayTickEvents events = update_pipeline.UpdateTick(dt, input);
-    if(events.stage_clear_finished){
+    if(events.game_over_started){
+        run_recorder_.Stop();
+        game_screen_ = GameScreen::GameOver;
+    } else if(events.stage_clear_finished){
         run_recorder_.Stop();
         game_screen_ = GameScreen::Result;
     }
@@ -318,7 +323,10 @@ void Application::UpdateResult(const InputState& input, UpdatePipeline& update_p
  * @param update_pipeline 
  */
 void Application::UpdateGameOver(const InputState& input, UpdatePipeline& update_pipeline){
-    // TODO: 後に実装
+    // ショットキーでゲームスタート
+    if(input.IsPressed(Action::Shoot)){
+        StartNewRun(update_pipeline);
+    }
 }
 
 /**
@@ -353,7 +361,7 @@ void Application::Render(
         RenderResult(render_pipeline);
         break;
     case GameScreen::GameOver:
-        RenderGameOver(renderer, primitives);
+        RenderGameOver(render_pipeline);
         break;
     default:
         throw std::runtime_error(
@@ -415,8 +423,8 @@ void Application::RenderResult(RenderPipeline& render_pipeline){
  * @param renderer 
  * @param primitives 
  */
-void Application::RenderGameOver(Renderer& renderer, PrimitiveRenderer& primitives){
-    // TODO: 後に実装
+void Application::RenderGameOver(RenderPipeline& render_pipeline){
+    (void)render_pipeline.RenderGameOver();
 }
 
 /**

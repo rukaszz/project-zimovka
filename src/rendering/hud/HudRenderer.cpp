@@ -55,6 +55,17 @@ void HudRenderer::Render(
     // 描画場所を下へ(リロードバー分を常に開けておく)
     y += RELOAD_BAR_H + HUD_MARGIN;
 
+    // 残機
+    // player_lives個のアイコンを横に並べる
+    for(std::uint32_t i = 0; i < model.player_lives; ++i){
+        // 残機は頻繁に増減しないので空であることを示すアイコンは描画しない
+        const float x = hx + static_cast<float>(i) * (LIVES_ICON_W + LIVES_ICON_GAP);
+        primitives.DrawFilledRect(x, y, LIVES_ICON_W, LIVES_ICON_H, LIVES_ICON_COLOR);
+    }
+
+    // 描画場所を下へ
+    y += LIVES_ICON_H + HUD_MARGIN;
+
     // ボムストック
     // bomb_stock個のアイコンを横に並べる
     for(std::uint32_t i = 0; i < model.bomb_stock; ++i){

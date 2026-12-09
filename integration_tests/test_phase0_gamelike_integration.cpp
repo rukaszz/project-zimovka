@@ -18,6 +18,7 @@
 #include "zimovka/input/InputState.hpp"
 #include "zimovka/replay/RunPlayback.hpp"
 #include "zimovka/replay/RunRecorder.hpp"
+#include "zimovka/stages/Stage1Data.hpp"
 
 using zimovka::ActionBit;
 using zimovka::DeterministicRng;
@@ -597,7 +598,7 @@ TEST(GameLikePhase0Test, PlayAndReplayProduceSameStateHash){
     RunRecorder       recorder;
     // 初期化
     recorder.Start(SEED);
-    play_pipeline.StartRun(WORLD_W, WORLD_H, SEED);
+    play_pipeline.StartRun(WORLD_W, WORLD_H, SEED, zimovka::Stage1::MakeConfig());
     // 比較用のスナップショット
     GameLikeTotals play_totals{};
     const auto play_snaps = RunPlayPhase(play_pipeline, scenario, &recorder, &play_totals);
@@ -616,7 +617,7 @@ TEST(GameLikePhase0Test, PlayAndReplayProduceSameStateHash){
     ASSERT_EQ(record.random_seed, SEED);
     UpdatePipeline replay_pipeline;
     // ここでSEEDを使うのはNG
-    replay_pipeline.StartRun(WORLD_W, WORLD_H, record.random_seed);
+    replay_pipeline.StartRun(WORLD_W, WORLD_H, record.random_seed, zimovka::Stage1::MakeConfig());
 
     RunPlayback playback;
     ASSERT_EQ(
@@ -738,7 +739,7 @@ TEST(GameLikePhase0Test, SameSeedProducesSameStateHash){
     auto RunOnce = [&]() -> std::vector<Phase0TickSnapshot> {
         UpdatePipeline    pipeline;
         Phase0InputScript scenario{};
-        pipeline.StartRun(WORLD_W, WORLD_H, SEED);
+        pipeline.StartRun(WORLD_W, WORLD_H, SEED, zimovka::Stage1::MakeConfig());
         return RunPlayPhase(pipeline, scenario, nullptr);
     };
     // 2回同一のseedで2Tick分ゲームプレイを実行
@@ -899,7 +900,7 @@ TEST(GameLikePhase0Test, SoakTest_3600Ticks){
     RunRecorder        recorder;
     // RunRecorder開始
     recorder.Start(SEED);
-    play_pipeline.StartRun(WORLD_W, WORLD_H, SEED);
+    play_pipeline.StartRun(WORLD_W, WORLD_H, SEED, zimovka::Stage1::MakeConfig());
 
     // スナップショット取得
     GameLikeTotals play_totals{};
@@ -925,7 +926,7 @@ TEST(GameLikePhase0Test, SoakTest_3600Ticks){
     
     // リプレイ開始
     UpdatePipeline replay_pipeline;
-    replay_pipeline.StartRun(WORLD_W, WORLD_H, record.random_seed);
+    replay_pipeline.StartRun(WORLD_W, WORLD_H, record.random_seed, zimovka::Stage1::MakeConfig());
     // リプレイが開始しているか
     RunPlayback playback;
     ASSERT_EQ(playback.Start(recorder.GetRecord()), PlaybackStartResult::Started);
@@ -1013,7 +1014,7 @@ TEST(GameLikePhase0Test, SameInput_DifferentGameplaySeed_DifferentState){
 
     // SEED_Aでゲームプレイ
     recorder.Start(SEED_A);
-    play_pipeline.StartRun(WORLD_W, WORLD_H, SEED_A);
+    play_pipeline.StartRun(WORLD_W, WORLD_H, SEED_A, zimovka::Stage1::MakeConfig());
     (void)RunPlayPhase(play_pipeline, scenario, &recorder);
     recorder.Stop();
 
@@ -1022,7 +1023,7 @@ TEST(GameLikePhase0Test, SameInput_DifferentGameplaySeed_DifferentState){
     // ── リプレイ A: 同じシードSEED_A ──────────────────────────────
     // 上記のゲームプレイと同等になる想定
     UpdatePipeline replay_a;
-    replay_a.StartRun(WORLD_W, WORLD_H, SEED_A);
+    replay_a.StartRun(WORLD_W, WORLD_H, SEED_A, zimovka::Stage1::MakeConfig());
     RunPlayback playback_a;
     ASSERT_EQ(playback_a.Start(recorder.GetRecord()), PlaybackStartResult::Started);
     const auto snaps_a = RunReplayPhase(replay_a, playback_a);
@@ -1030,7 +1031,7 @@ TEST(GameLikePhase0Test, SameInput_DifferentGameplaySeed_DifferentState){
     // ── リプレイ B: 異なるシードSEED_Bだが入力は同じ ────────────────
     // 乱数によって結果が変わる想定
     UpdatePipeline replay_b;
-    replay_b.StartRun(WORLD_W, WORLD_H, SEED_B);
+    replay_b.StartRun(WORLD_W, WORLD_H, SEED_B, zimovka::Stage1::MakeConfig());
     RunPlayback playback_b;
     ASSERT_EQ(playback_b.Start(recorder.GetRecord()), PlaybackStartResult::Started);
     const auto snaps_b = RunReplayPhase(replay_b, playback_b);

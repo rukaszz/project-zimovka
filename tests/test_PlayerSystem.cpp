@@ -28,6 +28,45 @@ TEST(PlayerSystemTest, Initialize_Position){
     EXPECT_FLOAT_EQ(p.position.y, H * 0.8f);
 }
 
+/**
+ * @brief Initialize()でリスポーン・無敵・Focus状態がリセットされることを確認
+ *
+ * StartSpawn→Initialize()で正しく初期化されることを検証する
+ */
+TEST(PlayerSystemTest, Initialize_ResetsRuntimeState){
+    PlayerSystem ps;
+    ps.Initialize(W, H);
+    // StartSpawnで状態を更新する
+    ps.StartSpawn();
+    // 低速移動状態
+    InputState slow_input;
+    slow_input.SetHeld(Action::Slow, true);
+    // リスポーン途中の状態を作る
+    ps.Update(1.0f / 60.0f, slow_input);
+    ps.AdvanceInvincibilityTick();
+
+    ASSERT_TRUE(ps.IsSpawning());
+    ASSERT_TRUE(ps.IsInvincible());
+    ASSERT_TRUE(ps.GetPlayer().is_focused);
+    // スポーン中
+    ASSERT_GT(ps.GetPlayer().entering_state.enter_elapsed_ticks, 0u);
+
+    // 再初期化
+    ps.Initialize(W, H);
+    const auto& p = ps.GetPlayer();
+
+    // 各種の状態が初期化されている
+    EXPECT_EQ(p.invincibility_tick_remaining, 0u);
+    EXPECT_FALSE(p.is_focused);
+    EXPECT_FALSE(p.entering_state.entering);
+
+    EXPECT_EQ(p.entering_state.enter_elapsed_ticks, 0u);
+    EXPECT_EQ(p.entering_state.enter_duration_ticks, 0u);
+
+    EXPECT_FLOAT_EQ(p.position.x, W * 0.5f);
+    EXPECT_FLOAT_EQ(p.position.y, H * 0.8f);
+}
+
 // ──────────────────────────────────────────────────────
 // 移動
 // ──────────────────────────────────────────────────────
@@ -189,7 +228,7 @@ TEST(PlayerSystemTest, NoInput_NoMove){
  * @brief Deltaが0の状態ではキャラクタが移動しない
  * 
  */
-TEST(PlayerSystemTest, ZeroDeltaDoesNotMove){
+TEST(PlayerSystemTest, ZeroDelta_DoesNotMoveDuringNormalControl){
     PlayerSystem ps;
     ps.Initialize(W, H);
     const float x_before = ps.GetPlayer().position.x;
@@ -318,4 +357,173 @@ TEST(PlayerSystemTest, ClampToScreen_Bottom){
     const float player_y = player.position.y;
     const float half_h   = player.height * 0.5f;
     EXPECT_FLOAT_EQ(player_y, H - half_h);
+}
+
+// ──────────────────────────────────────────────────────
+// リスポーン演出
+// ──────────────────────────────────────────────────────
+/**
+ * @brief StartSpawn()直後のプレイヤー位置が画面下方の外側であるか
+ * 
+ */
+TEST(PlayerSystemTest, Respawn_StartsOutsidePlayfield){
+    PlayerSystem ps;
+    ps.Initialize(W, H);
+    ps.StartSpawn();
+
+    // 演出開始位置は画面下端より下
+    EXPECT_GT(ps.GetPlayer().position.y, H);
+}
+
+/**
+ * @brief リスポーン演出中は移動入力が無視されることを確認
+ *
+ * 演出はlerpでの線形補間なのでMoveLeft入力を渡しても
+ * X座標はスポーン目標座標(W * 0.5)から動かない
+ */
+TEST(PlayerSystemTest, Respawn_IgnoresMovementInput){
+    // 入力あり，なしを用意
+    PlayerSystem ps_no_input;
+    PlayerSystem ps_with_input;
+
+    ps_no_input.Initialize(W, H);
+    ps_with_input.Initialize(W, H);
+
+    ps_no_input.StartSpawn();
+    ps_with_input.StartSpawn();
+
+    const InputState no_input{};
+
+    InputState movement_input;
+    // 左上への移動入力を用意
+    movement_input.SetHeld(Action::MoveLeft, true);
+    movement_input.SetHeld(Action::MoveUp,   true);
+
+    constexpr float dt = 1.0f / 60.0f;
+
+    // 演出が完了する60tickすべて左上入力を渡す
+    for(int i = 0; i < 60; ++i){
+        // ループ内で検証するので追えるようにトレース
+        SCOPED_TRACE(i + i);
+
+        ps_no_input.Update(dt, no_input);
+        ps_with_input.Update(dt, movement_input);
+
+        // リスポーン中は移動できないため2つのPlayerの座標は一致する
+        const auto& a = ps_no_input.GetPlayerPosition();
+        const auto& b = ps_with_input.GetPlayerPosition();
+        EXPECT_FLOAT_EQ(a.x, b.x);
+        EXPECT_FLOAT_EQ(a.y, b.y);
+        // プレイヤーのclamp処理があるため，最初のTickを代表とし適用されないことも確認しておく
+        if(i == 0){
+            EXPECT_GT(a.y, H);
+            EXPECT_GT(b.y, H);
+        }
+    }
+
+    // 演出完了
+    EXPECT_FALSE(ps_no_input.IsSpawning());
+    EXPECT_FALSE(ps_with_input.IsSpawning());
+}
+
+/**
+ * @brief 60tickちょうどでスポーン演出が完了し目標座標へ到達する
+ * 
+ */
+TEST(PlayerSystemTest, Respawn_ReachesTargetAtExactTick){
+    PlayerSystem ps;
+    ps.Initialize(W, H);
+    ps.StartSpawn();
+
+    const float target_x = W * 0.5f;
+    const float target_y = H * 0.8f;
+    const InputState no_input{};
+
+    // 59tick目: まだ演出中
+    for(int i = 0; i < 59; ++i){
+        ps.Update(1.0f / 60.0f, no_input);
+    }
+    EXPECT_TRUE(ps.IsSpawning());
+
+    // 60tick目: 演出完了・目標座標へ到達
+    ps.Update(1.0f / 60.0f, no_input);
+    EXPECT_FALSE(ps.IsSpawning());
+    EXPECT_FLOAT_EQ(ps.GetPlayer().position.x, target_x);
+    EXPECT_FLOAT_EQ(ps.GetPlayer().position.y, target_y);
+}
+
+// ──────────────────────────────────────────────────────
+// 無敵時間
+// ──────────────────────────────────────────────────────
+/**
+ * @brief StartSpawnで設定した無敵時間(180tick)がAdvanceInvincibilityTickで
+ * 正確にカウントダウンされ，180tick目に無敵が終了すること(off-by-one)
+ * 
+ */
+TEST(PlayerSystemTest, Invincibility_ExpiresAtExactTick){
+    PlayerSystem ps;
+    ps.Initialize(W, H);
+    ps.StartSpawn();  // invincibility_tick_remaining = 180
+
+    EXPECT_TRUE(ps.IsInvincible());
+
+    // 179回デクリメント → invincibility_tick_remaining = 1(無敵中)
+    for(int i = 0; i < 179; ++i){
+        ps.AdvanceInvincibilityTick();
+    }
+    EXPECT_TRUE(ps.IsInvincible());
+    EXPECT_EQ(ps.GetPlayer().invincibility_tick_remaining, 1u);
+
+    // 180回目 → invincibility_tick_remaining = 0(無敵終了)
+    ps.AdvanceInvincibilityTick();
+    EXPECT_FALSE(ps.IsInvincible());
+    EXPECT_EQ(ps.GetPlayer().invincibility_tick_remaining, 0u);
+    
+    // もう一回無敵時間を減少を呼び出しても変化しない
+    ps.AdvanceInvincibilityTick();
+    EXPECT_EQ(ps.GetPlayer().invincibility_tick_remaining, 0u);
+}
+
+/**
+ * @brief 通常のPlayerは更新時無敵時間を消費しないか
+ * 
+ */
+TEST(PlayerSystemTest, Update_DoesNotConsumeInvincibility){
+    PlayerSystem ps;
+    ps.Initialize(W, H);
+    ps.StartSpawn();
+
+    const auto before = ps.GetPlayer().invincibility_tick_remaining;
+
+    // 何も入力せず単に1回更新
+    ps.Update(1.0f / 60.0f, InputState{});
+    // 更新前のPlayerと一致する
+    EXPECT_EQ(ps.GetPlayer().invincibility_tick_remaining, before);
+}
+
+// ──────────────────────────────────────────────────────
+// Focus状態
+// ──────────────────────────────────────────────────────
+/**
+ * @brief Slow入力の有無がis_focusedに正しく反映されること
+ * 
+ */
+TEST(PlayerSystemTest, Focus_TracksSlowAction){
+    PlayerSystem ps;
+    ps.Initialize(W, H);
+
+    // Slow未入力: is_focused = false
+    InputState no_slow{};
+    ps.Update(1.0f / 60.0f, no_slow);
+    EXPECT_FALSE(ps.GetPlayer().is_focused);
+
+    // Slow入力: is_focused = true
+    InputState with_slow{};
+    with_slow.SetHeld(Action::Slow, true);
+    ps.Update(1.0f / 60.0f, with_slow);
+    EXPECT_TRUE(ps.GetPlayer().is_focused);
+
+    // Slow解除: is_focused = false
+    ps.Update(1.0f / 60.0f, no_slow);
+    EXPECT_FALSE(ps.GetPlayer().is_focused);
 }

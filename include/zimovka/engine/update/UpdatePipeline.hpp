@@ -7,6 +7,7 @@
 #include "zimovka/events/PlayerWeaponEvents.hpp"
 #include "zimovka/events/BossTickEvents.hpp"
 #include "zimovka/input/InputState.hpp"
+#include "zimovka/stages/StageConfig.hpp"
 #include "zimovka/stages/StagePhase.hpp"
 #include "zimovka/systems/bullet/BulletSystem.hpp"
 #include "zimovka/systems/collision/CollisionSystem.hpp"
@@ -16,8 +17,8 @@
 #include "zimovka/systems/boss/BossSystem.hpp"
 #include "zimovka/systems/pattern/PatternSystem.hpp"
 #include "zimovka/systems/player/PlayerSystem.hpp"
+#include "zimovka/systems/player/PlayerState.hpp"
 #include "zimovka/systems/player/PlayerWeaponSystem.hpp"
-#include "zimovka/rendering/PrimitiveRenderer.hpp"
 
 namespace zimovka{
 /**
@@ -34,10 +35,14 @@ private:
     DeterministicRng gameplay_rng_{0};
     // 更新tick
     std::uint64_t tick_index_ = 0;
+    // ステージ設定(StartRun時に設定される)
+    std::uint64_t boss_spawn_tick_             = 0;
+    std::uint64_t stage_clear_duration_ticks_  = 0;
     // ステージ進行管理
     StagePhase stage_phase_;
     // プレイヤー関連
     PlayerSystem       player_system_;
+    PlayerState        player_state_;
     PlayerWeaponSystem player_weapon_system_;
     // 敵
     EnemySystem  enemy_system_;
@@ -57,6 +62,8 @@ private:
     // 敵スポーン管理
     EnemySpawner enemy_spawner_;
 
+    // 初期化
+    void Initialize(float width, float height, const StageConfig& config);
     // 各段階のUpdate(UpdateTick()から順番に呼ばれる)
     void UpdatePlayer(float dt, const InputState& input);
     PlayerWeaponEvents UpdateWeapons(const InputState& input);
@@ -74,16 +81,22 @@ private:
     void StartBossPhase();
 
 public:
-    // 初期化
-    void Initialize(float width, float height);
     // 実行開始API
-    void StartRun(float width, float height, DeterministicRng::Seed seed);
+    void StartRun(
+        float width, 
+        float height, 
+        DeterministicRng::Seed seed, 
+        const StageConfig& config
+    );
     // 固定タイムステップ更新
     GameplayTickEvents UpdateTick(float dt, const InputState& input);
 
     // ── getter ───────────────────────────
     const PlayerSystem& GetPlayerSystem() const noexcept{
         return player_system_;
+    }
+    std::uint32_t GetPlayerLives() const noexcept{
+        return player_state_.remaining_lives;
     }
     const EnemySystem& GetEnemySystem() const noexcept{
         return enemy_system_;
@@ -112,14 +125,23 @@ public:
     DeterministicRng::Seed GetRngSeed() const noexcept{
         return gameplay_rng_.GetSeed();
     }
-    std::uint64_t GetRngDrawCount() const noexcept{
-        return gameplay_rng_.GetDrawCount();    // Replayのデバッグ用
-    }
     std::size_t GetSpawnerNextEventIndex() const noexcept{
         return enemy_spawner_.GetNextEventIndex();
     }
     const StagePhase& GetStagePhase() const noexcept{
         return stage_phase_;
+    }
+    [[nodiscard]]
+    bool IsGameOver() const noexcept{
+        return player_state_.remaining_lives == 0;
+    }
+    std::uint64_t GetRngDrawCount() const noexcept{
+        return gameplay_rng_.GetDrawCount();    // Replayのデバッグ用
+    }
+    // StageConfigの参照用
+    [[nodiscard]]
+    std::uint64_t GetStageClearDurationTicks() const noexcept {
+        return stage_clear_duration_ticks_;
     }
 };
 

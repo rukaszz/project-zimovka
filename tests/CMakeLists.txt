@@ -24,6 +24,8 @@ add_executable(zimovka_tests
     test_RunRecorder.cpp
     test_EnemySpawner.cpp
     test_BossSystem.cpp
+    test_UpdatePipeline.cpp
+    test_UpdatePipelinePlayer.cpp
     test_PlayerWeaponSystem.cpp
     test_DeterministicRng.cpp
     test_Texture.cpp
