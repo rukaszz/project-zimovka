@@ -7,6 +7,7 @@
 #include "zimovka/engine/update/UpdatePipeline.hpp"
 #include "zimovka/rendering/Renderer.hpp"
 #include "zimovka/rendering/PrimitiveRenderer.hpp"
+#include "zimovka/rendering/hud/HudRenderer.hpp"
 #include "zimovka/rendering/overlay/GameTextOverlay.hpp"
 #include "zimovka/rendering/sprite/SpriteRenderer.hpp"
 #include "zimovka/rendering/texture/TextureStore.hpp"
@@ -18,7 +19,8 @@ namespace zimovka{
  */
 class RenderPipeline{
 private:
-    GameTextOverlay text_overlay_;  // TTF_Fontを所有する
+    GameTextOverlay text_overlay_;   // TTF_Fontを所有する(プレイフィールド用)
+    HudRenderer     hud_renderer_;   // TTF_Fontを所有する(HUD用)
 
     // RenderFrameの処理分割
     void DrawEnemies(

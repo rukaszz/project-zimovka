@@ -44,7 +44,7 @@ void UpdatePipeline::Initialize(float width, float height, const StageConfig& co
     // Player関係初期化
     player_state_ = {};  // 残機をデフォルト値(3)にリセット
     player_system_.Initialize(width, height);
-    player_weapon_system_.Reset();
+    player_weapon_system_.ResetForNewRun();
     bomb_system_.Reset();
     // 敵初期化
     enemy_system_.Clear();
@@ -194,10 +194,11 @@ GameplayTickEvents UpdatePipeline::UpdateTick(float dt, const InputState& input)
         events.player_hit = true;
         --player_state_.remaining_lives;
         if(player_state_.remaining_lives > 0){
+            // プレイヤー復帰処理
             player_system_.StartSpawn();
             enemy_bullets_.Clear();
             player_bullets_.Clear();
-            player_weapon_system_.Reset();
+            player_weapon_system_.ResetForRespawn();
         } else if(player_state_.remaining_lives == 0){
             // 残機 == 0では復帰処理しない
             events.game_over_started = true;

@@ -47,6 +47,10 @@ inline constexpr Color BOSS_HP_LOW_COLOR      {220,  50,  50, 255};  // ボスHP
 inline constexpr Color BOSS_PHASE_CHANGE_THRE {250, 212,   0, 255};  // ボスフェーズ切り替え閾値
 inline constexpr Color BOSS_HP_BORDER_COLOR   { 90,  90,  90, 255};  // 枠線(灰)
 
+// 予備弾薬テキスト
+inline constexpr int   HUD_FONT_SIZE         = 20;
+inline constexpr Color RESERVE_TEXT_COLOR    {200, 220, 255, 255};  // 薄い青白(弾薬アイコンと統一)
+
 } // namespace HudConfig
 } // namespace zimovka
 

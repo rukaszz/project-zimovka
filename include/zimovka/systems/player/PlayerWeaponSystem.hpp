@@ -20,12 +20,16 @@ private:
     void StartReload(PlayerWeaponEvents& events) noexcept;
     // リロードの完了処理
     void CompleteReload(PlayerWeaponEvents& events) noexcept;
-    
+
 public:
     // PlayerWeaponConfigのみ受け取るようにexplicit
     explicit PlayerWeaponSystem(PlayerWeaponConfig config = {});
-    // 状態のリセット
-    void Reset() noexcept;
+    // ゲームリセット時
+    void ResetForNewRun() noexcept;
+    // プレイヤースポーン時
+    void ResetForRespawn() noexcept;
+    // 予備弾薬を補充する
+    std::uint32_t AddReserveAmmo(std::uint32_t ammo) noexcept;
     // 更新
     PlayerWeaponEvents UpdateTick(
         const InputState& input, 

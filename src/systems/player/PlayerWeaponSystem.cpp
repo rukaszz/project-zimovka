@@ -49,23 +49,41 @@ PlayerWeaponSystem::PlayerWeaponSystem(
             "bullet_cancel_radius must be finite and greater than or equal to bullet_radius"
         );
     }
-    if (!std::isfinite(config_.muzzle_offset.x) || !std::isfinite(config_.muzzle_offset.y)) {
+    if(!std::isfinite(config_.muzzle_offset.x)
+    || !std::isfinite(config_.muzzle_offset.y)){
         throw std::invalid_argument(
-            "PlayerWeaponConfig::muzzle_offset must be finite."
+            "PlayerWeaponConfig::muzzle_offset must be finite. "
+        );
+    }
+    // 初期の予備弾薬が0は不正としていない
+    if(config_.initial_reserve_ammo > config_.max_reserve_ammo){
+        throw std::invalid_argument(
+            "Initial reserve ammo exceeds maximum reserve ammo. "
         );
     }
     // 初期化
-    Reset();
+    ResetForNewRun();
 }
 
 /**
- * @brief 状態(state_)のリセット
+ * @brief ゲームリセット時のリセット処理
  * 
+ * 弾薬等を初期化する
  */
-void PlayerWeaponSystem::Reset() noexcept{
+void PlayerWeaponSystem::ResetForNewRun() noexcept{
+    state_ = PlayerWeaponState{};
     state_.ammo = config_.max_ammo;
+    state_.reserve_ammo = config_.initial_reserve_ammo;
+}
+
+/**
+ * @brief プレイヤースポーン時のリセット処理
+ * 
+ * 弾薬はそのままで各種のタイマーを初期化するだけ
+ */
+void PlayerWeaponSystem::ResetForRespawn() noexcept{
     state_.cooldown_ticks_remaining = 0;
-    state_.reload_ticks_remaining   = 0;
+    state_.reload_ticks_remaining = 0;
 }
 
 /**
@@ -98,6 +116,20 @@ void PlayerWeaponSystem::CompleteReload(PlayerWeaponEvents& events) noexcept{
 }
 
 /**
+ * @brief 予備弾薬に弾を追加するAPI
+ * ※state_.reserve_ammo <= config_.max_reserve_ammoが前提
+ * 
+ * @param amount 
+ * @return std::uint32_t 追加できた弾数
+ */
+std::uint32_t PlayerWeaponSystem::AddReserveAmmo(std::uint32_t amount) noexcept{
+    const auto available_capacity = config_.max_reserve_ammo - state_.reserve_ammo;
+    const auto addable_ammo = std::min(amount, available_capacity);
+    state_.reserve_ammo += addable_ammo;
+    return addable_ammo;
+}
+
+/**
  * @brief PlayerWeaponSystemの状態を，Tick(ゲームループ単位)で更新する
  * 
  * Weaponの状況はWeaponTikcEventsで管理する
@@ -124,34 +156,32 @@ PlayerWeaponEvents PlayerWeaponSystem::UpdateTick(
         --state_.cooldown_ticks_remaining;
     }
     // リロード中は射撃できない
-    if(state_.reload_ticks_remaining > 0){
+    if(state_.IsReloading()){
         --state_.reload_ticks_remaining;
-        // リロード時間が0になったら
-        if(state_.reload_ticks_remaining == 0){
-            state_.ammo = config_.max_ammo; // 残弾MAX
-            events.reload_completed = true; // リロード完了
+        // リロード時間が0になった
+        if(!state_.IsReloading()){
+            CompleteReload(events);
         }
         return events;
     }
     // 能動的なリロード(弾数が最大以下で実施可能)
-    if(input.IsPressed(Action::Reload) && state_.ammo < config_.max_ammo){
+    if(input.IsPressed(Action::Reload) && CanReload()){
         StartReload(events);
         return events;
     }
     // 外的要因で残弾ゼロになった場合もreload開始
     if(state_.ammo == 0){
-        StartReload(events);
+        if(CanReload()){
+            StartReload(events);
+        }
+        // 予備弾薬が0ならリロードしない
         return events;
     }
     // ────────────────────────────────
     // 射撃に関する確認や設定    
     // ────────────────────────────────
-    // Z押した瞬間だけ発射(押しっぱなしでは撃たない)
-    if(!input.IsPressed(Action::Shoot)){
-        return events;
-    }
-    // クールダウン中は撃てない
-    if(state_.cooldown_ticks_remaining > 0){
+    // Z押した瞬間だけ発射(押しっぱなしでは撃たないしクールダウン中も不可)
+    if(!input.IsPressed(Action::Shoot) || !state_.IsReadyToFire()){
         return events;
     }
     // 発射位置設定
@@ -183,8 +213,8 @@ PlayerWeaponEvents PlayerWeaponSystem::UpdateTick(
     state_.cooldown_ticks_remaining = config_.shot_cooldown_ticks;
     // 発射した
     events.shot_fired = true;
-    // 残弾0ならリロード
-    if(state_.ammo == 0){
+    // 残弾0なら自動リロード
+    if(state_.ammo == 0 && CanReload()){
         StartReload(events);
     }
 

@@ -1,21 +1,83 @@
 #include "zimovka/rendering/hud/HudRenderer.hpp"
 
+#include <stdexcept>
+#include <string>
+
 #include "zimovka/config/ScreenLayout.hpp"
 #include "zimovka/rendering/hud/HudConfig.hpp"
 
 namespace zimovka{
 /**
+ * @brief Destroy the Hud Renderer:: Hud Renderer object
+ * 所有しているTTF_Fontを解放する
+ */
+HudRenderer::~HudRenderer(){
+    if(font_ != nullptr){
+        TTF_CloseFont(font_);
+        font_ = nullptr;
+    }
+}
+
+/**
+ * @brief フォントの読み込みと初期化
+ *
+ * RenderPipeline::Initialize()から呼ぶ
+ * 再呼び出し時は既存フォントを解放してから再取得
+ *
+ * @param renderer  借用: SDL_Renderer(所有しない)
+ * @param font_path TTFフォントファイルへのパス
+ * @param font_size フォントサイズ(pt)
+ */
+void HudRenderer::Initialize(
+    SDL_Renderer* renderer,
+    const std::string& font_path,
+    int font_size
+)
+{
+    // 引数チェック
+    if(!renderer){
+        throw std::invalid_argument(
+            "HudRenderer requires a valid SDL_Renderer. "
+        );
+    }
+    if(font_size <= 0){
+        throw std::invalid_argument(
+            "HudRenderer font size requires no less than 1. "
+        );
+    }
+    // フォント読み込み
+    TTF_Font* new_font = TTF_OpenFont(font_path.c_str(), font_size);
+    if(!new_font){
+        throw std::runtime_error(
+            std::string("TTF_OpenFont failed: ") + TTF_GetError()
+        );
+    }
+    // TextTextureの初期化
+    reserve_ammo_text_.Reset();
+
+    // リソースを受け取る
+    renderer_ = renderer;
+    font_     = new_font;
+}
+
+/**
  * @brief HUDの描画処理
  *
- * 描画順: 背景→残弾アイコン→リロードバー(リロード中のみ)→ボムストック
+ * 描画順: 
+ * 背景
+ * 残弾アイコン
+ * 予備弾薬テキスト
+ * リロードバー(リロード中のみ)
+ * 残機
+ * ボムストック
  *
  * @param model      HUDに表示するデータのスナップショット
- * @param primitives プリミティブ描画ラッパ
+ * @param primitives 図形描画ラッパ
  */
 void HudRenderer::Render(
     const HudViewModel& model,
-    PrimitiveRenderer& primitives
-) const
+    PrimitiveRenderer&  primitives
+)
 {
     // 定数群の呼び出し簡略化
     using namespace ScreenLayout;
@@ -26,7 +88,7 @@ void HudRenderer::Render(
 
     // 描画起点(左上マージン適用済み)
     const float hx = HUD_X + HUD_MARGIN;
-    float y = HUD_Y + HUD_MARGIN;
+          float  y = HUD_Y + HUD_MARGIN;
 
     // 残弾アイコン
     // max_ammo個分の小矩形を横に並べ，ammo個分を明るい青で塗る
@@ -41,10 +103,26 @@ void HudRenderer::Render(
     // HUDのアイコン描画領域のy座標をずらす
     y += AMMO_ICON_H + HUD_MARGIN;
 
+    // 予備弾薬テキスト "RESERVE: 42/60"
+    // フォントが初期化済みの場合のみ描画する
+    if(IsFontLoaded()){
+        // 文字列構成
+        const std::string text =
+            "RESERVE: "
+            + std::to_string(model.reserve_ammo)
+            + "/"
+            + std::to_string(model.max_reserve_ammo);
+        // TextTexture更新
+        if(reserve_ammo_text_.Update(renderer_, font_, text, RESERVE_TEXT_COLOR)){
+            reserve_ammo_text_.Render(static_cast<int>(hx), static_cast<int>(y));
+        }
+        y += static_cast<float>(reserve_ammo_text_.Height()) + HUD_MARGIN;
+    }
+
     // リロードバー(リロード中のみ表示)
-    // model.reload_progress は RenderPipeline 側で [0.0, 1.0] にclamp済み
+    // model.reload_progressはRenderPipeline側で[0.0, 1.0]にclampしている
     if(model.reloading){
-        // HUD幅 - マージン2倍(左端もマージンを取っているので2倍して引かないと画面端になってしまう)
+        // HUD幅 - マージン2倍(左端もマージンを取っているので2倍して引かないと画面端にバーがついてしまう)
         const float bar_w = HUD_WIDTH - 2.0f * HUD_MARGIN;
         // 背景バー
         primitives.DrawFilledRect(hx, y, bar_w, RELOAD_BAR_H, RELOAD_BG_COLOR);

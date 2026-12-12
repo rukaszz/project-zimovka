@@ -234,7 +234,7 @@ TEST(PlayerWeaponSystemTest, InvalidConfig_ZeroBulletRadius_Throws){
 // Reset
 // ──────────────────────────────────────────────────────
 /**
- * @brief Reset()後にammoがmax_ammoに戻ることを確認
+ * @brief ResetForNewRun()後にammoがmax_ammoに戻ることを確認
  * 
  */
 TEST(PlayerWeaponSystemTest, Reset_RestoresAmmoToMax){
@@ -243,12 +243,12 @@ TEST(PlayerWeaponSystemTest, Reset_RestoresAmmoToMax){
     Player p = TestPlayer();
     pws.UpdateTick(ShootPressed(), p, bs);      // 1発撃って ammo を減らす
     ASSERT_LT(pws.GetState().ammo, pws.GetConfig().max_ammo);
-    pws.Reset();
+    pws.ResetForNewRun();
     EXPECT_EQ(pws.GetState().ammo, pws.GetConfig().max_ammo);
 }
 
 /**
- * @brief Reset()後にクールダウンがクリアされることを確認
+ * @brief ResetForNewRun()後にクールダウンがクリアされることを確認
  * 
  */
 TEST(PlayerWeaponSystemTest, Reset_ClearsCooldown){
@@ -257,12 +257,12 @@ TEST(PlayerWeaponSystemTest, Reset_ClearsCooldown){
     Player p = TestPlayer();
     pws.UpdateTick(ShootPressed(), p, bs);      // 発射 → cooldown = 2
     ASSERT_GT(pws.GetState().cooldown_ticks_remaining, 0u);
-    pws.Reset();
+    pws.ResetForNewRun();
     EXPECT_EQ(pws.GetState().cooldown_ticks_remaining, 0u);
 }
 
 /**
- * @brief Reset()後にリロードがクリアされることを確認
+ * @brief ResetForNewRun()後にリロードがクリアされることを確認
  * 
  */
 TEST(PlayerWeaponSystemTest, Reset_ClearsReload){
@@ -271,12 +271,12 @@ TEST(PlayerWeaponSystemTest, Reset_ClearsReload){
     Player p = TestPlayer();
     pws.UpdateTick(ShootPressed(), p, bs);      // 発射 → リロード開始
     ASSERT_TRUE(pws.GetState().IsReloading());
-    pws.Reset();
+    pws.ResetForNewRun();
     EXPECT_FALSE(pws.GetState().IsReloading());
 }
 
 /**
- * @brief Reset()後にIsReadyToFire()がtrueになることを確認
+ * @brief ResetForNewRun()後にIsReadyToFire()がtrueになることを確認
  * 
  */
 TEST(PlayerWeaponSystemTest, Reset_StateIsReadyToFire){
@@ -284,7 +284,7 @@ TEST(PlayerWeaponSystemTest, Reset_StateIsReadyToFire){
     BulletSystem bs(10);
     Player p = TestPlayer();
     pws.UpdateTick(ShootPressed(), p, bs);
-    pws.Reset();    // 線条体が戻る
+    pws.ResetForNewRun();    // 状態が戻る
     EXPECT_TRUE(pws.GetState().IsReadyToFire());
 }
 

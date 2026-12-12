@@ -106,7 +106,7 @@ void GameTextOverlay::Load(
     }
     if(font_size <= 0){
         throw std::invalid_argument(
-            "GameTextOverlay requires no less than 1. "
+            "GameTextOverlay font size requires no less than 1. "
         );
     }
 
