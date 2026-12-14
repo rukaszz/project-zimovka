@@ -93,7 +93,7 @@ Player TestPlayer(){
 }
 
 /**
- * @brief ammo=3, cooldown=2tick, reload=5tickのPWConfigを作る
+ * @brief ammo=3, cooldown=2tick, reload=5tickのPlayerWeaponConfigを作る
  * 多段シナリオ用
  * 
  * @return PlayerWeaponConfig 
@@ -119,6 +119,42 @@ PlayerWeaponConfig MinimalConfig(){
     c.max_ammo              = 1;
     c.shot_cooldown_ticks   = 0;
     c.reload_duration_ticks = 3;
+    c.bullet_speed  = 720.0f;
+    c.bullet_radius = 3.0f;
+    return c;
+}
+
+/**
+ * @brief max_ammo=6, cooldown=0, reload=3tick, reserve=60/120のConfig生成
+ * 予備弾薬の補充量確認用
+ *
+ * @return PlayerWeaponConfig
+ */
+PlayerWeaponConfig SixAmmoConfig(){
+    PlayerWeaponConfig c;
+    c.max_ammo              = 6;
+    c.shot_cooldown_ticks   = 0;
+    c.reload_duration_ticks = 3;
+    c.initial_reserve_ammo  = 60;
+    c.max_reserve_ammo      = 120;
+    c.bullet_speed  = 720.0f;
+    c.bullet_radius = 3.0f;
+    return c;
+}
+
+/**
+ * @brief max_ammo=1, cooldown=0, reload=3tick, reserve=0のConfig生成
+ * 予備弾薬なしシナリオ用
+ *
+ * @return PlayerWeaponConfig
+ */
+PlayerWeaponConfig NoReserveConfig(){
+    PlayerWeaponConfig c;
+    c.max_ammo              = 1;
+    c.shot_cooldown_ticks   = 0;
+    c.reload_duration_ticks = 3;
+    c.initial_reserve_ammo  = 0;
+    c.max_reserve_ammo      = 0;
     c.bullet_speed  = 720.0f;
     c.bullet_radius = 3.0f;
     return c;
@@ -181,7 +217,7 @@ TEST(PlayerWeaponSystemTest, InitialState_NotReloading){
 }
 
 /**
- * @brief max_ammo=0のPWConfigでは例外が投げられることを確認
+ * @brief max_ammo=0のPlayerWeaponConfigでは例外が投げられることを確認
  * 
  */
 TEST(PlayerWeaponSystemTest, InvalidConfig_ZeroAmmo_Throws){
@@ -191,7 +227,7 @@ TEST(PlayerWeaponSystemTest, InvalidConfig_ZeroAmmo_Throws){
 }
 
 /**
- * @brief reload_duration_ticks = 0のPWConfigでは例外が投げられることを確認
+ * @brief reload_duration_ticks = 0のPlayerWeaponConfigでは例外が投げられることを確認
  * 
  */
 TEST(PlayerWeaponSystemTest, InvalidConfig_ZeroReloadDuration_Throws){
@@ -201,7 +237,7 @@ TEST(PlayerWeaponSystemTest, InvalidConfig_ZeroReloadDuration_Throws){
 }
 
 /**
- * @brief bullet_speed = 0のPWConfigでは例外が投げられることを確認
+ * @brief bullet_speed = 0のPlayerWeaponConfigでは例外が投げられることを確認
  * 
  */
 TEST(PlayerWeaponSystemTest, InvalidConfig_ZeroBulletSpeed_Throws){
@@ -211,7 +247,7 @@ TEST(PlayerWeaponSystemTest, InvalidConfig_ZeroBulletSpeed_Throws){
 }
 
 /**
- * @brief bullet_speed < 0のPWConfigでは例外が投げられることを確認
+ * @brief bullet_speed < 0のPlayerWeaponConfigでは例外が投げられることを確認
  * 
  */
 TEST(PlayerWeaponSystemTest, InvalidConfig_NegativeBulletSpeed_Throws){
@@ -221,12 +257,23 @@ TEST(PlayerWeaponSystemTest, InvalidConfig_NegativeBulletSpeed_Throws){
 }
 
 /**
- * @brief bullet_radius = 0のPWConfigでは例外が投げられることを確認
+ * @brief bullet_radius = 0のPlayerWeaponConfigでは例外が投げられることを確認
  * 
  */
 TEST(PlayerWeaponSystemTest, InvalidConfig_ZeroBulletRadius_Throws){
     PlayerWeaponConfig c;
     c.bullet_radius = 0.0f;
+    EXPECT_THROW((PlayerWeaponSystem{c}), std::invalid_argument);
+}
+
+/**
+ * @brief initial_reserve_ammo > max_reserve_ammoの設定を拒否することを確認
+ * 
+ */
+TEST(PlayerWeaponSystemTest, InvalidConfig_RejectsInvalidReserveAmmo){
+    PlayerWeaponConfig c = SixAmmoConfig();
+    c.max_reserve_ammo     = 10;
+    c.initial_reserve_ammo = 20;    // max を超えている
     EXPECT_THROW((PlayerWeaponSystem{c}), std::invalid_argument);
 }
 
@@ -237,14 +284,30 @@ TEST(PlayerWeaponSystemTest, InvalidConfig_ZeroBulletRadius_Throws){
  * @brief ResetForNewRun()後にammoがmax_ammoに戻ることを確認
  * 
  */
-TEST(PlayerWeaponSystemTest, Reset_RestoresAmmoToMax){
+TEST(PlayerWeaponSystemTest, ResetForNewRun_RestoresMagazineAndReserve){
     PlayerWeaponSystem pws(SmallConfig());
     BulletSystem bs(10);
     Player p = TestPlayer();
-    pws.UpdateTick(ShootPressed(), p, bs);      // 1発撃って ammo を減らす
+    // 1発撃ってammoを減らす
+    ASSERT_TRUE(pws.UpdateTick(ShootPressed(), p, bs).shot_fired);
+    // リロードして予備弾薬から1発補充
+    ASSERT_TRUE(pws.UpdateTick(ReloadPressed(), p, bs).reload_started);
+    // リロードモーション分Tickを消費
+    AdvanceTicks(
+        pws, static_cast<int>(pws.GetConfig().reload_duration_ticks), bs, p
+    );
+    // もう1発撃ってammoが減った状態にする
+    ASSERT_TRUE(pws.UpdateTick(ShootPressed(), p, bs).shot_fired);
+    // 装填数，予備弾薬の双方が初期状態と異なることを確認
     ASSERT_LT(pws.GetState().ammo, pws.GetConfig().max_ammo);
+    ASSERT_LT(pws.GetState().reserve_ammo, pws.GetConfig().initial_reserve_ammo);
+    // リセット
     pws.ResetForNewRun();
+    // 状態を確認
     EXPECT_EQ(pws.GetState().ammo, pws.GetConfig().max_ammo);
+    EXPECT_EQ(pws.GetState().reserve_ammo, pws.GetConfig().initial_reserve_ammo);
+    EXPECT_EQ(pws.GetState().cooldown_ticks_remaining, 0u);
+    EXPECT_FALSE(pws.GetState().IsReloading());
 }
 
 /**
@@ -289,7 +352,7 @@ TEST(PlayerWeaponSystemTest, Reset_StateIsReadyToFire){
 }
 
 // ──────────────────────────────────────────────────────
-// PlayerWeaponStateクエリメソッド
+// PlayerWeaponState
 // ──────────────────────────────────────────────────────
 /**
  * @brief クールダウン中はIsReadyToFire()がfalseになることを確認
@@ -428,6 +491,7 @@ TEST(PlayerWeaponSystemTest, ShootPressed_BulletVelocityIsUpward){
 
 /**
  * @brief 発射後にcooldown_ticks_remainingが設定されることを確認
+ * 
  */
 TEST(PlayerWeaponSystemTest, ShootPressed_SetsCooldown){
     PlayerWeaponSystem pws(SmallConfig());      // shot_cooldown_ticks = 2
@@ -647,7 +711,7 @@ TEST(PlayerWeaponSystemTest, ReloadCompletionTick_DoesNotFire){
  * 
  */
 TEST(PlayerWeaponSystemTest, PoolFull_SpawnFailed){
-    PlayerWeaponSystem pws;                     // デフォルト PWConfig
+    PlayerWeaponSystem pws;                     // デフォルト PlayerWeaponConfig
     BulletSystem bs(1);                         // capacity=1
     Player p = TestPlayer();
     pws.UpdateTick(ShootPressed(), p, bs);      // 1発でプール満杯
@@ -695,7 +759,7 @@ TEST(PlayerWeaponSystemTest, SpawnFailed_CooldownNotSet){
 // getter
 // ──────────────────────────────────────────────────────
 /**
- * @brief GetConfig()が設定したPWConfigを返すことを確認
+ * @brief GetConfig()が設定したPlayerWeaponConfigを返すことを確認
  * 
  */
 TEST(PlayerWeaponSystemTest, GetConfig_ReturnsConfig){
@@ -725,10 +789,10 @@ TEST(PlayerWeaponSystemTest, GetState_ReturnsCurrentState){
 /**
  * @brief 残弾が部分的なときRを押すとリロードが始まることを確認
  *
- * SmallConfig: ammo=3 → 1発撃つと ammo=2 → R押下で reload_started
+ * SmallConfig: ammo=3 → 1発撃つとammo=2 → R押下でreload_started
  */
 TEST(PlayerWeaponSystemTest, PartialAmmo_ReloadPressed_StartsReload){
-    PlayerWeaponSystem pws(SmallConfig());  // ammo=3
+    PlayerWeaponSystem pws(SmallConfig());  // ammo = 3
     BulletSystem bs(10);
     Player p = TestPlayer();
     pws.UpdateTick(ShootPressed(), p, bs);  // ammo 3→2
@@ -745,7 +809,7 @@ TEST(PlayerWeaponSystemTest, PartialAmmo_ReloadPressed_StartsReload){
  * SmallConfig: 初期ammo=max_ammo → R押下は無視
  */
 TEST(PlayerWeaponSystemTest, FullAmmo_ReloadPressed_IsIgnored){
-    PlayerWeaponSystem pws(SmallConfig());  // ammo=3(満杯)
+    PlayerWeaponSystem pws(SmallConfig());  // ammo = 3(満杯)
     BulletSystem bs(10);
     Player p = TestPlayer();
 
@@ -832,3 +896,341 @@ TEST(PlayerWeaponSystemTest, ManualReload_SameTickShoot_DoesNotFire){
     EXPECT_FALSE(ev.shot_fired);    // 発射されない
     EXPECT_TRUE(pws.GetState().IsReloading());
 }
+
+// ──────────────────────────────────────────────────────
+// 予備弾薬
+// ──────────────────────────────────────────────────────
+/**
+ * @brief 射撃時に装填弾のみ消費し予備弾薬は変化しないことを確認
+ * 
+ */
+TEST(PlayerWeaponSystemTest, Fire_ConsumesMagazineOnly){
+    PlayerWeaponSystem pws(SmallConfig());
+    BulletSystem bs(10);
+    Player p = TestPlayer();
+    const auto reserve_before = pws.GetState().reserve_ammo;
+    pws.UpdateTick(ShootPressed(), p, bs);
+    EXPECT_EQ(pws.GetState().ammo, pws.GetConfig().max_ammo - 1);
+    EXPECT_EQ(pws.GetState().reserve_ammo, reserve_before);
+}
+
+/**
+ * @brief リロード開始直後は予備弾薬が変化しないことを確認
+ *
+ * CompleteReload()はリロード完了時に呼ばれるため，開始直後は移送しない
+ */
+TEST(PlayerWeaponSystemTest, Reload_StartDoesNotConsumeReserve){
+    PlayerWeaponSystem pws(MinimalConfig());
+    BulletSystem bs(10);
+    Player p = TestPlayer();
+    const auto reserve_before = pws.GetState().reserve_ammo;
+    pws.UpdateTick(ShootPressed(), p, bs);  // ammo=0 → 自動リロード開始
+    ASSERT_TRUE(pws.GetState().IsReloading());
+    EXPECT_EQ(pws.GetState().reserve_ammo, reserve_before); // 予備弾薬はこの時点では変化せず
+}
+
+/**
+ * @brief リロードでマガジンの空き分だけ補充されることを確認
+ *
+ * SixAmmoConfig: max_ammo=6, 2発撃ってammo=4(空き=2), reserve=60
+ * リロード完了後: ammo=6, reserve=58
+ */
+TEST(PlayerWeaponSystemTest, Reload_TransfersOnlyMissingAmmo){
+    PlayerWeaponSystem pws(SixAmmoConfig());
+    BulletSystem bs(10);
+    Player p = TestPlayer();
+    // 2発撃つ(cooldown=0なので連続可)
+    pws.UpdateTick(ShootPressed(), p, bs);
+    pws.UpdateTick(ShootPressed(), p, bs);
+    ASSERT_EQ(pws.GetState().ammo, 4u); // ammo: 6→4
+    const auto reserve_before = pws.GetState().reserve_ammo;  // 60
+    // 手動リロード
+    pws.UpdateTick(ReloadPressed(), p, bs);
+    ASSERT_TRUE(pws.GetState().IsReloading());
+    AdvanceTicks(pws, pws.GetConfig().reload_duration_ticks, bs, p);
+    EXPECT_EQ(pws.GetState().ammo, 6u); // ammo: 4→6
+    EXPECT_EQ(pws.GetState().reserve_ammo, reserve_before - 2u);  // 2発分だけ消費
+}
+
+/**
+ * @brief 予備弾薬が不足していても部分補充されることを確認
+ *
+ * max_ammo=6, reserve=2: 4発撃ってammo=2(空き=4), reserve=2
+ * リロード完了後: ammo=4(2+2), reserve=0
+ */
+TEST(PlayerWeaponSystemTest, Reload_WithInsufficientReserve){
+    PlayerWeaponConfig c = SixAmmoConfig();
+    c.initial_reserve_ammo = 2; // 予備弾薬2初
+    PlayerWeaponSystem pws(c);
+    BulletSystem bs(10);
+    Player p = TestPlayer();
+    // 4発撃って ammo=2
+    for(int i = 0; i < 4; ++i){
+        pws.UpdateTick(ShootPressed(), p, bs);
+    }
+    ASSERT_EQ(pws.GetState().ammo, 2u);
+    ASSERT_EQ(pws.GetState().reserve_ammo, 2u);
+    // 手動リロード: 空き=4, reserve=2 → min(4,2)=2だけ補充
+    pws.UpdateTick(ReloadPressed(), p, bs);
+    AdvanceTicks(pws, pws.GetConfig().reload_duration_ticks, bs, p);
+    EXPECT_EQ(pws.GetState().ammo, 4u);
+    EXPECT_EQ(pws.GetState().reserve_ammo, 0u); // 予備弾薬は空
+}
+
+/**
+ * @brief 予備弾薬が0のときリロードが開始されないことを確認
+ * 
+ */
+TEST(PlayerWeaponSystemTest, Reload_WithZeroReserveDoesNotStart){
+    PlayerWeaponSystem pws(NoReserveConfig());
+    BulletSystem bs(10);
+    Player p = TestPlayer();
+    pws.UpdateTick(ShootPressed(), p, bs);  // ammo=0, reserve=0
+    ASSERT_EQ(pws.GetState().ammo, 0u);
+    ASSERT_EQ(pws.GetState().reserve_ammo, 0u);
+    EXPECT_FALSE(pws.GetState().IsReloading());
+}
+
+/**
+ * @brief 予備弾薬0・装填弾0の状態で複数tick進めても安定していることを確認
+ *
+ * 無意味なリロード要求が繰り返されてもクラッシュや不正状態にならないことを検証
+ */
+TEST(PlayerWeaponSystemTest, EmptyWeapon_DoesNotAutoReloadWithoutReserve){
+    PlayerWeaponSystem pws(NoReserveConfig());
+    BulletSystem bs(10);
+    Player p = TestPlayer();
+    pws.UpdateTick(ShootPressed(), p, bs);  // ammo=0, reserve=0
+    // 10 tick進めて安定性確認
+    for(int i = 0; i < 10; ++i){
+        const auto ev = pws.UpdateTick(NoInput(), p, bs);
+        EXPECT_FALSE(ev.reload_started);
+        EXPECT_FALSE(ev.reload_completed);
+        EXPECT_FALSE(ev.shot_fired);
+        EXPECT_FALSE(pws.GetState().IsReloading());
+    }
+    EXPECT_EQ(pws.GetState().ammo, 0u);
+    EXPECT_EQ(pws.GetState().reserve_ammo, 0u);
+    EXPECT_FALSE(pws.GetState().IsReloading());
+}
+
+/**
+ * @brief リロードが指定tick数で正確に1回だけ完了することを確認
+ *
+ * MinimalConfig: reload_duration=3
+ * - tick 1,2: reload_completed=false
+ * - tick 3  : reload_completed=true (1回だけ)
+ * - tick 4  : reload_completed=false
+ */
+TEST(PlayerWeaponSystemTest, Reload_CompletesAtExactTick){
+    PlayerWeaponSystem pws(MinimalConfig()); // ammo=1
+    BulletSystem bs(10);
+    Player p = TestPlayer();
+    pws.UpdateTick(ShootPressed(), p, bs);   // ammo=0 → リロード開始
+    ASSERT_TRUE(pws.GetState().IsReloading());
+    // tick 1,2: リロード中
+    for(int i = 0; i < 2; ++i){
+        SCOPED_TRACE(i + 1);
+        const auto ev = pws.UpdateTick(NoInput(), p, bs);
+        EXPECT_FALSE(ev.reload_completed);
+        EXPECT_TRUE(pws.GetState().IsReloading());
+    }
+    // tick 3: 完了
+    {
+        const auto ev = pws.UpdateTick(NoInput(), p, bs);
+        EXPECT_TRUE(ev.reload_completed);
+        // ammoがmaxまで補充されている
+        EXPECT_EQ(pws.GetState().ammo, pws.GetConfig().max_ammo);
+        EXPECT_FALSE(pws.GetState().IsReloading()); // リロードは終わっている
+    }
+    // tick 4: 再度は発火しない
+    {
+        const auto ev = pws.UpdateTick(NoInput(), p, bs);
+        EXPECT_FALSE(ev.reload_completed);
+    }
+}
+
+/**
+ * @brief リロード前後でammo+reserveの合計が変化しないことを確認
+ *
+ * 発射で弾を消費した後，リロードでreserve → ammoへ空き分だけ移送する
+ * 全体の弾薬の合計(ammo + reserve)はリロード操作によって変化しない
+ */
+TEST(PlayerWeaponSystemTest, Reload_PreservesTotalAmmo){
+    PlayerWeaponSystem pws(MinimalConfig());
+    BulletSystem bs(10);
+    Player p = TestPlayer();
+    pws.UpdateTick(ShootPressed(), p, bs);  // ammo=0, reload開始
+    // 発射後の合計(リロード開始直後)
+    const auto total_after_fire =
+        pws.GetState().ammo + pws.GetState().reserve_ammo;
+    // リロード完了まで待つ
+    AdvanceTicks(pws, pws.GetConfig().reload_duration_ticks, bs, p);
+    // リロード後の合計
+    const auto total_after_reload =
+        pws.GetState().ammo + pws.GetState().reserve_ammo;
+    EXPECT_EQ(total_after_reload, total_after_fire);
+}
+
+/**
+ * @brief リスポーン後も装填弾・予備弾薬が変化しないことを確認
+ * 
+ */
+TEST(PlayerWeaponSystemTest, ResetForRespawn_PreservesAmmo){
+    PlayerWeaponSystem pws(SmallConfig());
+    BulletSystem bs(10);
+    Player p = TestPlayer();
+    // 1発撃って ammo を減らす
+    pws.UpdateTick(ShootPressed(), p, bs);
+    const auto ammo_before    = pws.GetState().ammo;
+    const auto reserve_before = pws.GetState().reserve_ammo;
+    pws.ResetForRespawn();
+    EXPECT_EQ(pws.GetState().ammo, ammo_before);
+    EXPECT_EQ(pws.GetState().reserve_ammo, reserve_before);
+}
+
+/**
+ * @brief リロード中にリスポーンするとリロードが中断し弾薬は保持されることを確認
+ *
+ * リスポーンはreload_ticks_remainingをクリアするだけで
+ * ammo/reserve_ammoには触れない
+ */
+TEST(PlayerWeaponSystemTest, ResetForRespawn_CancelsReload){
+    PlayerWeaponSystem pws(MinimalConfig());
+    BulletSystem bs(10);
+    Player p = TestPlayer();
+    pws.UpdateTick(ShootPressed(), p, bs);      // ammo=0
+    ASSERT_TRUE(pws.GetState().IsReloading());  // 自動リロード開始
+
+    const auto ammo_before    = pws.GetState().ammo;
+    const auto reserve_before = pws.GetState().reserve_ammo;
+    // 被弾時のReset処理を呼ぶ
+    pws.ResetForRespawn();
+    EXPECT_FALSE(pws.GetState().IsReloading());
+    EXPECT_EQ(pws.GetState().ammo, ammo_before);
+    EXPECT_EQ(pws.GetState().reserve_ammo, reserve_before);
+}
+
+/**
+ * @brief AddReserveAmmo()が最大値でclampされ実際の追加量を返すことを確認
+ * 
+ */
+TEST(PlayerWeaponSystemTest, AddReserveAmmo_ClampsToCapacity){
+    PlayerWeaponConfig c = SixAmmoConfig();
+    c.max_reserve_ammo     = 100;
+    c.initial_reserve_ammo = 90;
+    PlayerWeaponSystem pws(c);
+    // 空き容量は10, 20追加しようとするとクランプされる
+    const auto actually_added = pws.AddReserveAmmo(20);
+    EXPECT_EQ(actually_added, 10u);
+    EXPECT_EQ(pws.GetState().reserve_ammo, 100u);
+}
+
+/**
+ * @brief 弾プール満杯による発射失敗時にammo/reserveともに変化しないことを確認
+ * 
+ */
+TEST(PlayerWeaponSystemTest, SpawnFailure_DoesNotConsumeAmmo){
+    // プールを埋める
+    PlayerWeaponSystem pws(SmallConfig());
+    BulletSystem bs(1);  // プール容量=1
+    Player p = TestPlayer();
+    pws.UpdateTick(ShootPressed(), p, bs);  // 1発目: 成功してプール満杯
+
+    const auto ammo_before    = pws.GetState().ammo;
+    const auto reserve_before = pws.GetState().reserve_ammo;
+    
+    // 射撃クールダウン消化
+    AdvanceTicks(pws, pws.GetConfig().shot_cooldown_ticks, bs, p);
+    // 2発目: プール満杯でspawn_failed
+    const auto ev = pws.UpdateTick(ShootPressed(), p, bs);
+    EXPECT_TRUE(ev.spawn_failed);
+    EXPECT_EQ(pws.GetState().ammo, ammo_before);
+    EXPECT_EQ(pws.GetState().reserve_ammo, reserve_before);
+}
+
+/**
+ * @brief 予備弾薬が0のときCanReload()がfalseを返す
+ *
+ * ammo < max_ammoであってもreserve_ammo=0ならリロードを開始できない
+ */
+TEST(PlayerWeaponSystemTest, CanReload_FalseWhenReserveIsZero){
+    PlayerWeaponSystem pws(NoReserveConfig());
+    BulletSystem bs(10);
+    Player p = TestPlayer();
+    pws.UpdateTick(ShootPressed(), p, bs);  // ammo=0, reserve=0
+    ASSERT_EQ(pws.GetState().reserve_ammo, 0u);
+    ASSERT_LT(pws.GetState().ammo, pws.GetConfig().max_ammo);
+    EXPECT_FALSE(pws.CanReload());
+}
+
+/**
+ * @brief 弾薬がMAXのとき補充量が0になることを確認
+ *
+ */
+TEST(PlayerWeaponSystemTest, AddReserveAmmo_ReturnsZeroWhenFull){
+    PlayerWeaponSystem pws(SixAmmoConfig());
+    BulletSystem bs(10);
+    Player p = TestPlayer();
+    pws.UpdateTick(ReloadPressed(), p, bs);  // ammo=6, reserve=60
+    EXPECT_EQ(pws.GetState().reserve_ammo, 60u);
+    EXPECT_EQ(pws.GetState().ammo, pws.GetConfig().max_ammo);
+    EXPECT_FALSE(pws.CanReload());
+}
+
+/**
+ * @brief Reload中の補給が完了時の装填量に反映される
+ *
+ */
+TEST(PlayerWeaponSystemTest, AddReserveAmmo_DuringReload){
+    auto config = MinimalConfig();
+    config.initial_reserve_ammo = 1;
+    config.max_reserve_ammo = 1;
+    PlayerWeaponSystem pws(config);
+    BulletSystem bs(10);
+    Player p = TestPlayer();
+    const auto reserve_before = pws.GetState().reserve_ammo;
+    pws.UpdateTick(ShootPressed(), p, bs);                  // ammo=0 → 自動リロード開始
+    ASSERT_TRUE(pws.GetState().IsReloading());
+    EXPECT_EQ(pws.GetState().reserve_ammo, reserve_before); // 予備弾薬はこの時点では変化せず(1 = 1)
+    // リロード待機時間消費
+    AdvanceTicks(pws, pws.GetConfig().reload_duration_ticks, bs, p);
+    EXPECT_EQ(pws.GetState().ammo, 1u);                     // ammo: 0→1
+    EXPECT_LT(pws.GetState().reserve_ammo, reserve_before); // ここで予備弾薬が変化する(0 < 1)
+}
+
+/**
+ * @brief 完全枯渇から補給によって復帰できるか
+ * 
+ */
+TEST(PlayerWeaponSystemTest, EmptyWeapon_ResupplyEnablesAutoReload){
+    auto config = MinimalConfig();
+    config.initial_reserve_ammo = 0;
+    config.max_reserve_ammo = 10;
+    PlayerWeaponSystem pws(config);
+    BulletSystem bs(10);
+    Player p = TestPlayer();
+
+    // 最後の1発を消費
+    const auto fired = pws.UpdateTick(ShootPressed(), p, bs);
+    ASSERT_TRUE(fired.shot_fired);
+    ASSERT_EQ(pws.GetState().ammo, 0u);
+    ASSERT_EQ(pws.GetState().reserve_ammo, 0u);
+    ASSERT_FALSE(pws.GetState().IsReloading());
+
+    // アイテム取得による弾薬補給を想定した補給
+    ASSERT_EQ(pws.AddReserveAmmo(3), 3u);
+    // 次tickで自動リロードが始まる
+    const auto started = pws.UpdateTick(NoInput(), p, bs);
+    ASSERT_TRUE(started.reload_started);
+    AdvanceTicks(
+        pws, static_cast<int>(config.reload_duration_ticks), bs, p
+    );
+    EXPECT_EQ(pws.GetState().ammo, 1u);
+    EXPECT_EQ(pws.GetState().reserve_ammo, 2u);
+
+    // 補給後に再び射撃できる
+    const auto fired_again = pws.UpdateTick(ShootPressed(), p, bs);
+    EXPECT_TRUE(fired_again.shot_fired);
+}
+

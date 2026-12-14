@@ -19,6 +19,22 @@ HudRenderer::~HudRenderer(){
 }
 
 /**
+ * @brief フォントやレンダラなどのリソース解放
+ * 
+ */
+void HudRenderer::Reset() noexcept{
+    // テクスチャを先に解放
+    reserve_ammo_text_.Reset();
+    // フォントはリソースを解放
+    if(font_ != nullptr){
+        TTF_CloseFont(font_);
+        font_ = nullptr;
+    }
+    // SDL_Rendrerは保有していないのでポインタ解放のみ
+    renderer_ = nullptr;
+}
+
+/**
  * @brief フォントの読み込みと初期化
  *
  * RenderPipeline::Initialize()から呼ぶ
@@ -52,8 +68,8 @@ void HudRenderer::Initialize(
             std::string("TTF_OpenFont failed: ") + TTF_GetError()
         );
     }
-    // TextTextureの初期化
-    reserve_ammo_text_.Reset();
+    // 新しいフォントの取得成功後，既存リソースを初期化
+    Reset();
 
     // リソースを受け取る
     renderer_ = renderer;

@@ -21,6 +21,8 @@ private:
     SDL_Renderer* renderer_ = nullptr;  // 所有しない
     TTF_Font*     font_     = nullptr;  // 所有する
     TextTexture   reserve_ammo_text_;
+    // リソース解放用
+    void Reset() noexcept;
 
 public:
     HudRenderer() = default;
