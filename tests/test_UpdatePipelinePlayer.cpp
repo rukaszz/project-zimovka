@@ -7,7 +7,7 @@
 #include "zimovka/input/Action.hpp"
 #include "zimovka/input/InputState.hpp"
 #include "zimovka/stages/StageConfig.hpp"
-#include "TestStage1Data.hpp"
+#include "stage/HitStageData.hpp"
 
 using zimovka::Action;
 using zimovka::DeterministicRng;

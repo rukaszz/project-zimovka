@@ -8,6 +8,7 @@
 #include "zimovka/rendering/Renderer.hpp"
 #include "zimovka/rendering/hud/BossHudRenderer.hpp"
 #include "zimovka/rendering/hud/BossHudViewModel.hpp"
+#include "zimovka/rendering/hud/HudConfig.hpp"
 #include "zimovka/rendering/hud/HudRenderer.hpp"
 #include "zimovka/rendering/hud/HudViewModel.hpp"
 #include "zimovka/rendering/texture/TextureId.hpp"
@@ -35,11 +36,12 @@ namespace{
  * @param font_path 
  */
 void RenderPipeline::Initialize(
-    SDL_Renderer* renderer, 
+    SDL_Renderer* renderer,
     const std::string& font_path
 )
 {
     text_overlay_.Load(renderer, font_path, FONT_SIZE);
+    hud_renderer_.Initialize(renderer, font_path, HudConfig::HUD_FONT_SIZE);
 }
 
 /**
@@ -429,14 +431,15 @@ void RenderPipeline::DrawHUD(const UpdatePipeline& gameplay, PrimitiveRenderer& 
     }
     // HudRendererへ渡すviewを作成
     HudViewModel hud_model;
-    hud_model.ammo            = weapon_state.ammo;
-    hud_model.max_ammo        = weapon_config.max_ammo;
-    hud_model.reloading       = weapon_state.IsReloading();
-    hud_model.reload_progress = reload_progress;
-    hud_model.player_lives    = player_lives;
-    hud_model.bomb_stock      = bomb_state.stock;
+    hud_model.ammo             = weapon_state.ammo;
+    hud_model.max_ammo         = weapon_config.max_ammo;
+    hud_model.reserve_ammo     = weapon_state.reserve_ammo;
+    hud_model.max_reserve_ammo = weapon_config.max_reserve_ammo;
+    hud_model.reloading        = weapon_state.IsReloading();
+    hud_model.reload_progress  = reload_progress;
+    hud_model.player_lives     = player_lives;
+    hud_model.bomb_stock       = bomb_state.stock;
 
-    HudRenderer hud_renderer;
-    hud_renderer.Render(hud_model, primitives);
+    hud_renderer_.Render(hud_model, primitives);
 }
 } // namespace zimovka
