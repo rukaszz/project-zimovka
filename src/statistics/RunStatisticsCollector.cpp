@@ -1,5 +1,9 @@
 #include "zimovka/statistics/RunStatisticsCollector.hpp"
 
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+
 #include "zimovka/input/Action.hpp"
 
 namespace zimovka{
@@ -48,5 +52,33 @@ void RunStatisticsCollector::ObserveTick(
         ++stats_.ammo_exhausted_ticks;
     }
     was_ammo_exhausted_ = exhausted;
+}
+
+/**
+ * @brief Application::Run()終了時に呼び出して統計情報を吐き出す
+ * 
+ */
+bool RunStatisticsCollector::OutputStatsCsv(const std::string& csv_path_str){
+    // 引数チェック
+    const std::filesystem::path csv_path = csv_path_str;
+    const std::filesystem::path parent = csv_path.parent_path();
+    if(!std::filesystem::exists(parent)){
+        std::cerr << "The CSV path for statistical output is invalid. \n";
+        return false;
+    }
+    // ファイル出力ストリーム宣言
+    std::ofstream ofs(csv_path, std::ios::binary);
+    if(!ofs){
+        std::cerr << "File streams is busy. \n";
+        return false;
+    }
+    // ヘッダ構成
+    ofs << "simulated_ticks,shoot_pressed,shots_fired,shot_spawn_failures,";
+    ofs << "reloadstarted,reload_completed,confirmed_hits,ammo_exhaustion_count,";
+    ofs << "ammo_exhausted_ticks,magazine_ammo,reserve_ammo\n";
+    // stats_の中身を吐き出す
+    ofs << stats_ << '\n';
+    
+    return ofs.good();
 }
 } // namespace zimovka

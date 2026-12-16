@@ -1,6 +1,8 @@
 #ifndef ZIMOVKA_STATISTICSCOLLECTOR_HPP_
 #define ZIMOVKA_STATISTICSCOLLECTOR_HPP_
 
+#include <string>
+
 #include "zimovka/engine/update/UpdatePipeline.hpp"
 #include "zimovka/events/GameplayTickEvents.hpp"
 #include "zimovka/input/InputState.hpp"
@@ -27,6 +29,8 @@ public:
         const GameplayTickEvents& events, 
         const UpdatePipeline& gameplay
     ) noexcept;
+    // Run終了時にcsvで出力する
+    bool OutputStatsCsv(const std::string& csv_path_str);
     // getter
     [[nodiscard]]
     const RunStatistics& GetStatistics() const noexcept{

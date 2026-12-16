@@ -2,6 +2,7 @@
 #define ZIMOVKA_STATISTICS_RUNSTATISTICS_HPP_
 
 #include <cstdint>
+#include <ostream>
 
 namespace zimovka{
 /**
@@ -28,6 +29,29 @@ struct RunStatistics{
     std::uint64_t magazine_ammo         = 0;
     std::uint64_t reserve_ammo          = 0;
 };
+// csv出力用<<演算子オーバーロード
+
+/**
+ * @brief 左辺がostreamなのでメンバとして定義できない
+ * 同ファイル上に定義してADLに発見させる
+ * 
+ * @param os 
+ * @param stats 
+ * @return std::ostream& 
+ */
+inline std::ostream& operator<<(std::ostream& os, const RunStatistics& stats){
+    return os << stats.simulated_ticks << ","
+              << stats.shoot_pressed << ","
+              << stats.shots_fired << ","
+              << stats.shot_spawn_failures << ","
+              << stats.reload_started << ","
+              << stats.reload_completed << ","
+              << stats.confirmed_hits << ","
+              << stats.ammo_exhaustion_count << ","
+              << stats.ammo_exhausted_ticks << ","
+              << stats.magazine_ammo << ","
+              << stats.reserve_ammo << ",";
+}
 } // namespace zimovka
 
 #endif  // ZIMOVKA_STATISTICS_RUNSTATISTICS_HPP_

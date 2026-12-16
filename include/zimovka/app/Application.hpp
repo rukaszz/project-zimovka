@@ -17,6 +17,7 @@
 #include "zimovka/rendering/sprite/SpriteRenderer.hpp"
 #include "zimovka/rendering/texture/TextureStore.hpp"
 
+#include "zimovka/statistics/RunStatisticsCollector.hpp"
 #include "zimovka/debug/DebugStats.hpp"
 #include "zimovka/debug/DebugAccumulator.hpp"
 
@@ -52,6 +53,8 @@ private:
     InputSystem input_system_;
     // 入力記録
     RunRecorder run_recorder_;
+    // ゲームプレイ統計情報
+    RunStatisticsCollector run_statistics_;
     // デバッグ情報
     DebugStats debug_stats_;
     // デバッグ統計の累積(0.25s毎にflushして平均・最大値を計算)

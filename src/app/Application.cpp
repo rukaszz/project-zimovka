@@ -185,6 +185,7 @@ int Application::Run(int argc, char* argv[]){
     }
     // 終了処理
     run_recorder_.Stop();
+    run_statistics_.OutputStatsCsv("./docs/gameplay_stats/out_tests.csv");
 
     return 0;
 }
@@ -224,6 +225,7 @@ void Application::StartNewRun(UpdatePipeline& update_pipeline){
         Stage1::MakeConfig()
     );
     run_recorder_.Start(seed);
+    run_statistics_.Reset();
     game_screen_ = GameScreen::Playing;
 }
 
@@ -288,8 +290,13 @@ void Application::UpdatePlaying(
 {
     // ゲーム部分(simulation)へ渡す入力だけ記録する
     (void)run_recorder_.Record(input);  // Update前に記録
-
+    // 統計情報記録
+    const auto tick_before = update_pipeline.GetTickIndex();
     const GameplayTickEvents events = update_pipeline.UpdateTick(dt, input);
+    // Tick単位で記録
+    if(update_pipeline.GetTickIndex() != tick_before){
+        run_statistics_.ObserveTick(input, events, update_pipeline);
+    }
     if(events.game_over_started){
         run_recorder_.Stop();
         game_screen_ = GameScreen::GameOver;
