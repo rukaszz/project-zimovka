@@ -50,7 +50,7 @@ inline std::ostream& operator<<(std::ostream& os, const RunStatistics& stats){
               << stats.ammo_exhaustion_count << ","
               << stats.ammo_exhausted_ticks << ","
               << stats.magazine_ammo << ","
-              << stats.reserve_ammo << ",";
+              << stats.reserve_ammo;
 }
 } // namespace zimovka
 

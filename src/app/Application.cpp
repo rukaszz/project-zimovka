@@ -479,21 +479,41 @@ void Application::CapFrameRate(std::chrono::steady_clock::time_point frame_start
 void Application::FlushDebugStats(const UpdatePipeline& update_pipeline){
     // タイミング情報のavg/max計算 + debug_acc_のリセットをFlushToに委譲
     debug_acc_.FlushTo(debug_stats_);
+    // 参照するシステムの取得
+    const auto& enemy_bullet = update_pipeline.GetEnemyBullets();
+    const auto& player_bullet = update_pipeline.GetPlayerBullets();
+    const auto& player_weapon_state = update_pipeline.GetPlayerWeaponSystem().GetState();
+    const auto& player_weapon_config = update_pipeline.GetPlayerWeaponSystem().GetConfig();
+    const auto& boss = update_pipeline.GetBossSystem().GetBoss();
     // ゲーム固有の値はpipelineから取得して設定する
-    debug_stats_.active_enemy_bullets = update_pipeline.GetEnemyBullets().CountActive();
-    debug_stats_.enemy_bullet_capacity = update_pipeline.GetEnemyBullets().GetCapacity();
+    debug_stats_.active_enemy_bullets = enemy_bullet.CountActive();
+    debug_stats_.enemy_bullet_capacity = enemy_bullet.GetCapacity();
     {
         const auto& cs = update_pipeline.GetCollisionSystem().GetStats();
         debug_stats_.player_vs_enemy_bullet_checks = cs.player_vs_enemy_bullet_checks;
         debug_stats_.player_bullet_vs_enemy_checks = cs.player_bullet_vs_enemy_checks;
     }
     // PlayerWeapon関係
-    debug_stats_.active_player_bullets    = update_pipeline.GetPlayerBullets().CountActive();
-    debug_stats_.player_bullet_capacity   = update_pipeline.GetPlayerBullets().GetCapacity();
-    debug_stats_.ammo                     = update_pipeline.GetPlayerWeaponSystem().GetState().ammo;
-    debug_stats_.max_ammo                 = update_pipeline.GetPlayerWeaponSystem().GetConfig().max_ammo;
-    debug_stats_.cooldown_ticks_remaining = update_pipeline.GetPlayerWeaponSystem().GetState().cooldown_ticks_remaining;
-    debug_stats_.reload_ticks_remaining   = update_pipeline.GetPlayerWeaponSystem().GetState().reload_ticks_remaining;
+    debug_stats_.active_player_bullets    = player_bullet.CountActive();
+    debug_stats_.player_bullet_capacity   = player_bullet.GetCapacity();
+    debug_stats_.ammo                     = player_weapon_state.ammo;
+    debug_stats_.max_ammo                 = player_weapon_config.max_ammo;
+    debug_stats_.reserve_ammo             = player_weapon_state.reserve_ammo;
+    debug_stats_.max_reserve_ammo         = player_weapon_config.max_reserve_ammo;
+    debug_stats_.cooldown_ticks_remaining = player_weapon_state.cooldown_ticks_remaining;
+    debug_stats_.reload_ticks_remaining   = player_weapon_state.reload_ticks_remaining;
+    // player
+    debug_stats_.player_lives            = update_pipeline.GetPlayerLives();
+    debug_stats_.player_invincible_ticks = update_pipeline.GetPlayerSystem().GetPlayer().invincibility_tick_remaining;
+    // boss関係
+    debug_stats_.boss_status      = boss.status;
+    debug_stats_.boss_hp          = boss.hp;
+    debug_stats_.boss_index       = boss.phase_index;
+    debug_stats_.boss_attack_step = update_pipeline.GetBossSystem().GetAttackStep();
+    // stage
+    debug_stats_.stage_state               = update_pipeline.GetStagePhase().stage_state;
+    debug_stats_.tick_index                = update_pipeline.GetTickIndex();
+    debug_stats_.stage_clear_ticks_elapsed = update_pipeline.GetStagePhase().stage_clear_ticks_elapsed;
 }
 
 }   // namespace zimovka

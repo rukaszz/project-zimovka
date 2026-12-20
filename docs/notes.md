@@ -4011,3 +4011,90 @@ HudRenderはこれまで図形による残機表示などを行っており，Up
 
 プレイヤーの行動やなどキー入力なども記録して，弾薬の表示や被弾などの情報を記録できるようにする．これによって導入した仕組みによってゲームの難易度がどうなったのか，定量的に確認できるようにしたい．
 当然ながらゲームの処理などの情報は引き続き収集する．
+
+### 2026/12/15
+
+#### C++でCSVファイル保存
+
+RunStatisticsの実装でゲーム中の記録をCSVで保存することにした．そのため，ファイルを保存する処理を実装した．
+
+`OutputStatsCsv()`を呼び出す際にファイルパスを指定する．このとき，同じファイル名では都度中身が上書きされる．しかしファイル名を返るたびにコンパイルするのは大変なので，日付を付加するようにしている．
+
+```cpp
+/**
+ * @brief Application::Run()終了時に呼び出して統計情報を吐き出す
+ * 
+ */
+bool RunStatisticsCollector::OutputStatsCsv(const std::string& csv_path_str){
+    // 引数チェック
+    // parent_path()で1つ上のディレクトリパスまでを取得している
+    const std::filesystem::path csv_path = csv_path_str;
+    const std::filesystem::path parent = csv_path.parent_path();
+    // ディレクトリの存在確認→なかったらエラーを標準出力へ吐き出す
+    if(!std::filesystem::exists(parent)){
+        std::cerr << "The CSV path for statistical output is invalid. \n";
+        return false;
+    }
+    // ファイル名に日時を付加
+    // 拡張子抜き文字列ファイル名(stem)
+    const std::string stem_str = csv_path.stem();
+    const auto now = std::chrono::system_clock::now();
+    // ローカル日時に変換
+    const auto local_time = std::chrono::system_clock::to_time_t(now);
+    // タイムスタンプ→文字列
+    // stringstreamは標準出力の操作で文字列を構成できる(<<で足していく感じ)
+    std::stringstream ss;
+    ss << stem_str << std::put_time(std::localtime(&local_time), "_%F_%H-%M-%S") << ".csv";
+    // パス構成
+    // ここでちょっとはまった→parent/ss.str()で親ディレクトリとくっつけないとだめ
+    const std::filesystem::path output_file_path = parent / ss.str();
+    // ファイル出力ストリーム宣言
+    std::ofstream ofs(output_file_path, std::ios::binary);
+    if(!ofs){
+        std::cerr << "File streams is busy. \n";
+        return false;
+    }
+    // ヘッダ構成
+    // C++26の^^演算子を用いるとstructの要素名からヘッダを構成できるらしい
+    ofs << "simulated_ticks,shoot_pressed,shots_fired,shot_spawn_failures,";
+    ofs << "reload_started,reload_completed,confirmed_hits,ammo_exhaustion_count,";
+    ofs << "ammo_exhausted_ticks,magazine_ammo,reserve_ammo\n";
+    // stats_の中身を吐き出す
+    ofs << stats_ << '\n';
+    
+    return ofs.good();
+}
+```
+
+#### C++26の^^演算子について
+
+今回，CSVファイルのヘッダを構成する際にofsへ列挙して記述しているが，これはヘッダを増やすためにファイルを触らないといけない(回避方法は無いこともないが)．
+
+最近採択されたC++26のtemplate forと^^演算子を用いると，次のようにかけると思われる：
+
+```cpp
+#include <meta>
+
+template<typename S>
+std::string MakeCsvHeader(){
+    std::string result;
+    bool first = true;
+    // ^^SでS型のreflection infoを取得できる
+    // nonstatic_data_menbers_of()で全非静的メンバを列挙できる
+    template for(constexpr auto m : std::meta::nonstatic_data_members_of(^^S)){
+        if(!first){
+            result += ', ';
+        }
+        // identifier_of()を用いて，フィールド名をstring_viewで取得する
+        result += std::meta::identifier_of(m);
+        first = false;
+    }
+    return result;
+}
+// 使用するとき
+ofs << MakeCsvHeader<RunStatistics>() << '\n';
+```
+
+Reflectionを用いると，ヘッダを追加した際など，手動更新・データの一致の目視確認を自動で追従・保証できるため，なかなか便利な機能であると感じた．
+
+余談だが，^^演算子を使うときは`typename S`と書くと猫のしっぽみたい(^^S)で素敵だとおもう．

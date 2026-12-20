@@ -2,8 +2,12 @@
 
 #include <format>
 #include <stdexcept>
+#include <string_view>
 
 #include "zimovka/rendering/Color.hpp"
+#include "zimovka/stages/StagePhase.hpp"
+#include "zimovka/systems/boss/BossAttackStep.hpp"
+#include "zimovka/systems/boss/BossStatus.hpp"
 
 namespace zimovka{
 
@@ -66,74 +70,83 @@ bool DebugOverlay::Update(const DebugStats& stats){
     }
     constexpr zimovka::Color YELLOW{255, 255, 0, 255};
 
+    // enum → 文字列変換用ラムダ
+    auto boss_status_str = [](BossStatus s) -> std::string_view {
+        switch(s){
+            case BossStatus::Inactive:  return "Inactive";
+            case BossStatus::Entering:  return "Entering";
+            case BossStatus::Fighting:  return "Fighting";
+            case BossStatus::Defeating: return "Defeating";
+            default:                    return "?";
+        }
+    };
+    auto attack_step_str = [](BossAttackStep s) -> std::string_view {
+        switch(s){
+            case BossAttackStep::AimedPressure:  return "Aimed";
+            case BossAttackStep::SpecialWarning: return "Special";
+            case BossAttackStep::CircleBarrage:  return "Circle";
+            case BossAttackStep::Recovery:       return "Recovery";
+            default:                             return "?";
+        }
+    };
+    auto stage_state_str = [](StageStatement s) -> std::string_view {
+        switch(s){
+            case StageStatement::Normal:  return "Normal";
+            case StageStatement::Boss:    return "Boss";
+            case StageStatement::Cleared: return "Cleared";
+            default:                      return "?";
+        }
+    };
+
+    // ボス行: Inactive以外はHP/フェーズ/攻撃パターンを追加
+    const std::string boss_line =
+        (stats.boss_status == BossStatus::Inactive)
+        ? std::format("boss: {}", boss_status_str(stats.boss_status))
+        : std::format(
+            "boss: {}  hp {}  ph {}  {}",
+            boss_status_str(stats.boss_status),
+            stats.boss_hp,
+            stats.boss_index,
+            attack_step_str(stats.boss_attack_step)
+        );
+
+    // ステージ行: Clearedは経過Tick，それ以外はtick_indexを表示
+    const std::string stage_line =
+        (stats.stage_state == StageStatement::Cleared)
+        ? std::format(
+            "stage: {}  {} tk",
+            stage_state_str(stats.stage_state),
+            stats.stage_clear_ticks_elapsed
+        )
+        : std::format(
+            "stage: {}  tick {}",
+            stage_state_str(stats.stage_state),
+            stats.tick_index
+        );
+
     // lines_へ格納する文字列textの作成(LINE_COUNT行分)
     const std::array<std::string, LINE_COUNT> texts{
-        std::format(
-            "frame:     avg{:6.2f}, max{:6.2f} ms", 
-            stats.frame_ms, 
-            stats.max_frame_ms
-        ), 
-        std::format(
-            "process:   avg{:6.2f}, max{:6.2f} ms", 
-            stats.processing_ms, 
-            stats.max_processing_ms
-        ), 
-        std::format(
-            "update:    avg{:6.2f}, max{:6.2f} ms", 
-            stats.update_ms, 
-            stats.max_update_ms
-        ), 
-        std::format(
-            "render:    avg{:6.2f}, max{:6.2f} ms", 
-            stats.render_ms, 
-            stats.max_render_ms
-        ), 
-        std::format(
-            "steps:     max {}, zero {}, multi {}", 
-            stats.max_update_steps, 
-            stats.zero_update_frames, 
-            stats.multi_update_frames
-        ), 
-        std::format(
-            "enemy bullets: {} / {}", 
-            stats.active_enemy_bullets, 
-            stats.enemy_bullet_capacity
-        ), 
-        std::format(
-            "col pve:  {} checks",
-            stats.player_vs_enemy_bullet_checks
-        ),
-        std::format(
-            "col pbve: {} checks",
-            stats.player_bullet_vs_enemy_checks
-        ),
+        std::format("frame:     avg{:6.2f}, max{:6.2f} ms", stats.frame_ms,       stats.max_frame_ms),
+        std::format("process:   avg{:6.2f}, max{:6.2f} ms", stats.processing_ms,  stats.max_processing_ms),
+        std::format("update:    avg{:6.2f}, max{:6.2f} ms", stats.update_ms,       stats.max_update_ms),
+        std::format("render:    avg{:6.2f}, max{:6.2f} ms", stats.render_ms,       stats.max_render_ms),
+        std::format("steps:     max {}, zero {}, multi {}",  stats.max_update_steps, stats.zero_update_frames, stats.multi_update_frames),
+        std::format("enemy bullets: {} / {}",   stats.active_enemy_bullets, stats.enemy_bullet_capacity),
+        std::format("col pve:  {} checks",       stats.player_vs_enemy_bullet_checks),
+        std::format("col pbve: {} checks",       stats.player_bullet_vs_enemy_checks),
         // PlayerWeapon情報
-        std::format(
-            "player bullets: {} / {}", 
-            stats.active_player_bullets, 
-            stats.player_bullet_capacity
-        ), 
-        std::format(
-            "player ammo: {} / {}", 
-            stats.ammo, 
-            stats.max_ammo
-        ), 
-        std::format(
-            "player cooldown: {} ticks", 
-            stats.cooldown_ticks_remaining
-        ), 
-        std::format(
-            "player reload: {} ticks", 
-            stats.reload_ticks_remaining
-        ), 
-        std::format(
-            "recordig: {}", 
-            stats.recording
-        ), 
-        std::format(
-            "recordig frames: {}", 
-            stats.recorded_frames
-        ), 
+        std::format("player bullets: {} / {}",   stats.active_player_bullets, stats.player_bullet_capacity),
+        std::format("ammo: {}/{}  reserve: {}/{}", stats.ammo, stats.max_ammo, stats.reserve_ammo, stats.max_reserve_ammo),
+        std::format("cooldown: {} ticks",         stats.cooldown_ticks_remaining),
+        std::format("reload:   {} ticks",         stats.reload_ticks_remaining),
+        // Player情報
+        std::format("player: lives {}  invincible {} tk", stats.player_lives, stats.player_invincible_ticks),
+        // ボス/ステージ情報
+        boss_line,
+        stage_line,
+        // リプレイ記録
+        std::format("recording: {}",        stats.recording),
+        std::format("recording frames: {}", stats.recorded_frames),
     };
     
     // Update処理の成否

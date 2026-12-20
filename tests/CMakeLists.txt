@@ -31,6 +31,8 @@ add_executable(zimovka_tests
     test_Texture.cpp
     test_GameplayMath.cpp
     test_GameTextOverlay.cpp
+    test_RunStatisticsCollector.cpp
+    test_DebugOverlay.cpp
     ${ZIMOVKA_CORE_SOURCES}
     ${ZIMOVKA_ENGINE_SOURCES}
     ${CMAKE_SOURCE_DIR}/src/input/InputSystem.cpp
@@ -40,6 +42,9 @@ add_executable(zimovka_tests
     # GameTextOverlay は SDL_ttf を使用するため TextTexture と合わせて追加
     ${CMAKE_SOURCE_DIR}/src/rendering/texture/TextTexture.cpp
     ${CMAKE_SOURCE_DIR}/src/rendering/overlay/GameTextOverlay.cpp
+    # RunStatisticsCollector / DebugOverlay は APP_SOURCES なので個別追加
+    ${CMAKE_SOURCE_DIR}/src/statistics/RunStatisticsCollector.cpp
+    ${CMAKE_SOURCE_DIR}/src/debug/DebugOverlay.cpp
 )
 
 # インクルードパス(親CMakeLists.txtでpkg_check_modulesが実行済みなので変数が使える)

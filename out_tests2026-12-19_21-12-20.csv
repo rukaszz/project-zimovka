@@ -1,0 +1,2 @@
+simulated_ticks,shoot_pressed,shots_fired,shot_spawn_failures,reloadstarted,reload_completed,confirmed_hits,ammo_exhaustion_count,ammo_exhausted_ticks,magazine_ammo,reserve_ammo
+220,7,6,1,1,1,0,0,0,6,54,
