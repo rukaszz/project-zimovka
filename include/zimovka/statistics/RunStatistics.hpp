@@ -10,6 +10,10 @@ namespace zimovka{
  * 
  */
 struct RunStatistics{
+    // Runセッション
+    std::uint64_t run_index_            = 0;
+    // 終了理由 (RunOutcome: 0=Cleared, 1=Gameover, 2=Aborted)
+    std::uint8_t  run_outcome           = 0;
     // プレイ時間
     std::uint64_t simulated_ticks       = 0;
     // 射撃
@@ -40,7 +44,9 @@ struct RunStatistics{
  * @return std::ostream& 
  */
 inline std::ostream& operator<<(std::ostream& os, const RunStatistics& stats){
-    return os << stats.simulated_ticks << ","
+    return os << stats.run_index_ << ","
+              << static_cast<unsigned>(stats.run_outcome) << ","
+              << stats.simulated_ticks << ","
               << stats.shoot_pressed << ","
               << stats.shots_fired << ","
               << stats.shot_spawn_failures << ","

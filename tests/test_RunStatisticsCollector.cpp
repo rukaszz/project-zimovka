@@ -4,6 +4,7 @@
 #include <fstream>
 #include <string>
 
+#include "zimovka/app/RunOutcome.hpp"
 #include "zimovka/events/GameplayTickEvents.hpp"
 #include "zimovka/input/Action.hpp"
 #include "zimovka/input/InputState.hpp"
@@ -14,14 +15,16 @@
 using zimovka::Action;
 using zimovka::GameplayTickEvents;
 using zimovka::InputState;
+using zimovka::RunOutcome;
 using zimovka::RunStatisticsCollector;
 using zimovka::UpdatePipeline;
 
 namespace{
+
 /**
  * @brief ObserveTick用の共通ヘルパ
  * UpdatePipelineをStartRun済みの状態で提供する
- * 
+ *
  */
 struct PipelineFixture{
     UpdatePipeline pipeline;
@@ -30,14 +33,59 @@ struct PipelineFixture{
     }
 };
 
+// AppendRunToCsv用ヘルパ
+// RunStatisticsCollector::PARENT_CSV_PATH に合わせたパス
+const std::filesystem::path kCsvDir{"./docs/gameplay_stats"};
+
+/**
+ * @brief kCsvDirを存在させる(なければ作る)
+ */
+void EnsureCsvDir(){
+    std::filesystem::create_directories(kCsvDir);
+}
+
+/**
+ * @brief kCsvDir内のsession*.csvを全て削除する
+ * テスト前後のクリーンアップに使用する
+ */
+void CleanupSessionCsvFiles(){
+    if(!std::filesystem::exists(kCsvDir)){
+        return;
+    }
+    for(const auto& entry : std::filesystem::directory_iterator(kCsvDir)){
+        const std::string name = entry.path().filename().string();
+        if(name.starts_with("session") && name.ends_with(".csv")){
+            std::filesystem::remove(entry.path());
+        }
+    }
+}
+
+/**
+ * @brief kCsvDir内のsession*.csvを1件探す
+ * @return 見つかったパス (見つからなければ空パス)
+ */
+std::filesystem::path FindSessionCsvFile(){
+    if(!std::filesystem::exists(kCsvDir)){
+        return {};
+    }
+    for(const auto& entry : std::filesystem::directory_iterator(kCsvDir)){
+        const std::string name = entry.path().filename().string();
+        if(name.starts_with("session") && name.ends_with(".csv")){
+            return entry.path();
+        }
+    }
+    return {};
+}
+
 } // namespace
 
 // ──────────────────────────────────────────────────────
 // Reset
 // ──────────────────────────────────────────────────────
 /**
- * @brief Reset()後は全フィールドがゼロになること
- * 
+ * @brief Reset()後はstats_の全フィールドがゼロになること
+ * run_index_カウンタはリセットされないが，stats_.run_index_はゼロになる
+ *
  */
 TEST(RunStatisticsCollectorTest, Reset_ClearsAllFields){
     RunStatisticsCollector collector;
@@ -54,6 +102,8 @@ TEST(RunStatisticsCollectorTest, Reset_ClearsAllFields){
     collector.Reset();
     // 初期化後の状態をチェック
     const auto& s = collector.GetStatistics();
+    EXPECT_EQ(s.run_index_,            0u);
+    EXPECT_EQ(s.run_outcome,           0u);
     EXPECT_EQ(s.simulated_ticks,       0u);
     EXPECT_EQ(s.shoot_pressed,         0u);
     EXPECT_EQ(s.shots_fired,           0u);
@@ -66,11 +116,56 @@ TEST(RunStatisticsCollectorTest, Reset_ClearsAllFields){
 }
 
 // ──────────────────────────────────────────────────────
+// Finish
+// ──────────────────────────────────────────────────────
+/**
+ * @brief Finish()でrun_index_が0, 1, 2と順番に付与されること
+ * Reset()を挟んでもカウンタは継続する
+ *
+ */
+TEST(RunStatisticsCollectorTest, Finish_SetsRunIndex){
+    RunStatisticsCollector collector;
+
+    collector.Finish(RunOutcome::Cleared);
+    EXPECT_EQ(collector.GetStatistics().run_index_, 0u);
+
+    collector.Reset();
+    collector.Finish(RunOutcome::Gameover);
+    EXPECT_EQ(collector.GetStatistics().run_index_, 1u);
+
+    collector.Reset();
+    collector.Finish(RunOutcome::Aborted);
+    EXPECT_EQ(collector.GetStatistics().run_index_, 2u);
+}
+
+/**
+ * @brief Finish()でrun_outcomeがRunOutcomeのenumと対応する値になること
+ *
+ */
+TEST(RunStatisticsCollectorTest, Finish_SetsRunOutcome){
+    RunStatisticsCollector collector;
+
+    collector.Finish(RunOutcome::Cleared);
+    EXPECT_EQ(collector.GetStatistics().run_outcome,
+              static_cast<std::uint8_t>(RunOutcome::Cleared));
+
+    collector.Reset();
+    collector.Finish(RunOutcome::Gameover);
+    EXPECT_EQ(collector.GetStatistics().run_outcome,
+              static_cast<std::uint8_t>(RunOutcome::Gameover));
+
+    collector.Reset();
+    collector.Finish(RunOutcome::Aborted);
+    EXPECT_EQ(collector.GetStatistics().run_outcome,
+              static_cast<std::uint8_t>(RunOutcome::Aborted));
+}
+
+// ──────────────────────────────────────────────────────
 // ObserveTick
 // ──────────────────────────────────────────────────────
 /**
  * @brief 毎Tickでsimulated_ticksが1ずつ増えることを確認
- * 
+ *
  */
 TEST(RunStatisticsCollectorTest, ObserveTick_IncrementsSimulatedTicks){
     RunStatisticsCollector collector;
@@ -85,7 +180,7 @@ TEST(RunStatisticsCollectorTest, ObserveTick_IncrementsSimulatedTicks){
 
 /**
  * @brief shot_firedイベントでshots_firedが増える
- * 
+ *
  */
 TEST(RunStatisticsCollectorTest, ObserveTick_CountsShotFired){
     RunStatisticsCollector collector;
@@ -103,7 +198,7 @@ TEST(RunStatisticsCollectorTest, ObserveTick_CountsShotFired){
 
 /**
  * @brief Shoot押下フレームでshoot_pressedが増え，非押下では増えない
- * 
+ *
  */
 TEST(RunStatisticsCollectorTest, ObserveTick_CountsShootPressedFromInput){
     RunStatisticsCollector collector;
@@ -122,7 +217,7 @@ TEST(RunStatisticsCollectorTest, ObserveTick_CountsShootPressedFromInput){
 
 /**
  * @brief reload_started/reload_completedイベントがそれぞれ正しくカウントされる
- * 
+ *
  */
 TEST(RunStatisticsCollectorTest, ObserveTick_CountsReloadEvents){
     RunStatisticsCollector collector;
@@ -142,7 +237,7 @@ TEST(RunStatisticsCollectorTest, ObserveTick_CountsReloadEvents){
 
 /**
  * @brief player_hitイベントでconfirmed_hitsが増え，それ以外では増えない
- * 
+ *
  */
 TEST(RunStatisticsCollectorTest, ObserveTick_CountsConfirmedHits){
     RunStatisticsCollector collector;
@@ -182,7 +277,7 @@ TEST(RunStatisticsCollectorTest, ObserveTick_ShotSpawnFailures_UsesSpawnFailed){
 
 /**
  * @brief 弾薬が十分にある状態ではammo_exhaustion_count/ammo_exhausted_ticksが増えない
- * 
+ *
  */
 TEST(RunStatisticsCollectorTest, ObserveTick_NoExhaustion_WhenAmmoAvailable){
     RunStatisticsCollector collector;
@@ -199,7 +294,7 @@ TEST(RunStatisticsCollectorTest, ObserveTick_NoExhaustion_WhenAmmoAvailable){
 
 /**
  * @brief ObserveTick後にmagazine_ammo/reserve_ammoがpipelineの状態に追従する
- * 
+ *
  */
 TEST(RunStatisticsCollectorTest, ObserveTick_UpdatesMagazineAndReserveSnapshot){
     RunStatisticsCollector collector;
@@ -214,74 +309,148 @@ TEST(RunStatisticsCollectorTest, ObserveTick_UpdatesMagazineAndReserveSnapshot){
 }
 
 // ──────────────────────────────────────────────────────
-// OutputStatsCsv
+// AppendRunToCsv
 // ──────────────────────────────────────────────────────
 /**
- * @brief 存在しないディレクトリを指定した場合はfalseが返る
- * 
+ * @brief MakeCsvPath()を呼ばない場合，session_csv_path_が空のためfalseが返る
+ *
  */
-TEST(RunStatisticsCollectorTest, OutputStatsCsv_InvalidDirectory_ReturnsFalse){
+TEST(RunStatisticsCollectorTest, AppendRunToCsv_EmptyPath_ReturnsFalse){
     RunStatisticsCollector collector;
-    EXPECT_FALSE(collector.OutputStatsCsv("/nonexistent_zimovka_dir/stats"));
+    // MakeCsvPath()を呼ばない → session_csv_path_が空 → 出力失敗
+    collector.Finish(RunOutcome::Aborted);
+    EXPECT_FALSE(collector.AppendRunToCsv());
 }
 
 /**
- * @brief 有効なディレクトリを指定した場合はCSVファイルが生成されること
+ * @brief MakeCsvPath()でCSVパスが初期化され，AppendRunToCsv()でファイルが生成されること
  *
- * ファイル名にタイムスタンプが付くためstemの前方一致で検索する
  */
-TEST(RunStatisticsCollectorTest, OutputStatsCsv_ValidDirectory_CreatesFile){
+TEST(RunStatisticsCollectorTest, AppendRunToCsv_ValidDirectory_CreatesFile){
+    EnsureCsvDir();
+    CleanupSessionCsvFiles();
+
     RunStatisticsCollector collector;
-    // 一時フォルダパス構成
-    // POSIXベースOSでは/tmpやTEMPなどか返る
-    const auto tmp  = std::filesystem::temp_directory_path();
-    const std::string stem = "zimovka_runstats_test";
-    const std::string csv_path = (tmp / stem).string();
+    collector.MakeCsvPath();  // セッション開始時のパス初期化
+    collector.Reset();
+    collector.Finish(RunOutcome::Cleared);
+    ASSERT_TRUE(collector.AppendRunToCsv());
 
-    ASSERT_TRUE(collector.OutputStatsCsv(csv_path));
+    const auto csv_path = FindSessionCsvFile();
+    EXPECT_FALSE(csv_path.empty()) << "session CSV was not created in " << kCsvDir;
 
-    bool found = false;
-    // 一時フォルダを探索して，zimovka_runstats_test_<timestamp>.csvのファイルを見つける
-    for(const auto& entry : std::filesystem::directory_iterator(tmp)){
-        const std::string fname = entry.path().filename().string();
-        if(fname.starts_with(stem) && fname.ends_with(".csv")){
-            found = true;
-            std::filesystem::remove(entry.path());  // テスト用CSVは見つけたら消す
-            break;
-        }
-    }
-    EXPECT_TRUE(found) << "CSV file was not found in " << tmp;
+    CleanupSessionCsvFiles();
 }
 
 /**
  * @brief 出力CSVの1行目がヘッダー行であること
- *
  * 必須フィールド名が含まれることを確認する
+ *
  */
-TEST(RunStatisticsCollectorTest, OutputStatsCsv_HeaderContainsExpectedFields){
+TEST(RunStatisticsCollectorTest, AppendRunToCsv_HeaderContainsExpectedFields){
+    EnsureCsvDir();
+    CleanupSessionCsvFiles();
+
     RunStatisticsCollector collector;
-    // 一時フォルダパス構成
-    const auto tmp  = std::filesystem::temp_directory_path();
-    const std::string stem = "zimovka_header_test";
-    ASSERT_TRUE(collector.OutputStatsCsv((tmp / stem).string()));
+    collector.MakeCsvPath();
+    collector.Reset();
+    collector.Finish(RunOutcome::Cleared);
+    ASSERT_TRUE(collector.AppendRunToCsv());
+
+    const auto csv_path = FindSessionCsvFile();
+    ASSERT_FALSE(csv_path.empty());
 
     std::string header;
-    for(const auto& entry : std::filesystem::directory_iterator(tmp)){
-        const std::string fname = entry.path().filename().string();
-        if(fname.starts_with(stem) && fname.ends_with(".csv")){
-            std::ifstream ifs(entry.path(), std::ios::binary);
-            // データを受け取ったらファイルは消す
-            std::getline(ifs, header);
-            std::filesystem::remove(entry.path());
-            break;
+    {
+        std::ifstream ifs(csv_path, std::ios::binary);
+        std::getline(ifs, header);
+    }
+    CleanupSessionCsvFiles();
+
+    ASSERT_FALSE(header.empty());
+    EXPECT_NE(header.find("run_index"),             std::string::npos);
+    EXPECT_NE(header.find("run_outcome"),           std::string::npos);
+    EXPECT_NE(header.find("simulated_ticks"),       std::string::npos);
+    EXPECT_NE(header.find("shots_fired"),           std::string::npos);
+    EXPECT_NE(header.find("reload_started"),        std::string::npos);
+    EXPECT_NE(header.find("reload_completed"),      std::string::npos);
+    EXPECT_NE(header.find("confirmed_hits"),        std::string::npos);
+    EXPECT_NE(header.find("ammo_exhaustion_count"), std::string::npos);
+    EXPECT_NE(header.find("reserve_ammo"),          std::string::npos);
+}
+
+/**
+ * @brief 複数Runを追記すると，ヘッダ1行+データN行になること
+ * MakeCsvPath()はセッション中1回だけ呼べばよい
+ *
+ */
+TEST(RunStatisticsCollectorTest, AppendRunToCsv_MultipleRuns_AppendsRows){
+    EnsureCsvDir();
+    CleanupSessionCsvFiles();
+
+    RunStatisticsCollector collector;
+    collector.MakeCsvPath();  // セッション開始時に1回だけ呼ぶ
+
+    // Run 0
+    collector.Reset();
+    collector.Finish(RunOutcome::Cleared);
+    ASSERT_TRUE(collector.AppendRunToCsv());
+
+    // Run 1: MakeCsvPath()は不要(2回目以降は何もしない)
+    collector.Reset();
+    collector.Finish(RunOutcome::Gameover);
+    ASSERT_TRUE(collector.AppendRunToCsv());
+
+    // Run 2
+    collector.Reset();
+    collector.Finish(RunOutcome::Aborted);
+    ASSERT_TRUE(collector.AppendRunToCsv());
+
+    // ヘッダ1行 + データ3行 = 4行
+    const auto csv_path = FindSessionCsvFile();
+    ASSERT_FALSE(csv_path.empty());
+    std::ifstream ifs(csv_path, std::ios::binary);
+    int line_count = 0;
+    std::string line;
+    while(std::getline(ifs, line)){
+        ++line_count;
+    }
+    CleanupSessionCsvFiles();
+
+    EXPECT_EQ(line_count, 4);
+}
+
+/**
+ * @brief 2回目のAppendRunToCsvでは既存ファイルにヘッダが追加されない
+ *
+ */
+TEST(RunStatisticsCollectorTest, AppendRunToCsv_SecondCall_NoExtraHeader){
+    EnsureCsvDir();
+    CleanupSessionCsvFiles();
+
+    RunStatisticsCollector collector;
+    collector.MakeCsvPath();
+
+    collector.Reset();
+    collector.Finish(RunOutcome::Cleared);
+    ASSERT_TRUE(collector.AppendRunToCsv());
+
+    collector.Reset();
+    collector.Finish(RunOutcome::Gameover);
+    ASSERT_TRUE(collector.AppendRunToCsv());
+
+    // "run_index" の出現回数が1回 (ヘッダのみ)
+    const auto csv_path = FindSessionCsvFile();
+    ASSERT_FALSE(csv_path.empty());
+    std::ifstream ifs(csv_path, std::ios::binary);
+    int header_count = 0;
+    std::string line;
+    while(std::getline(ifs, line)){
+        if(line.find("run_index") != std::string::npos){
+            ++header_count;
         }
     }
-    ASSERT_FALSE(header.empty());
-    EXPECT_NE(header.find("simulated_ticks"),      std::string::npos);
-    EXPECT_NE(header.find("shots_fired"),          std::string::npos);
-    EXPECT_NE(header.find("reload_started"),       std::string::npos);
-    EXPECT_NE(header.find("reload_completed"),     std::string::npos);
-    EXPECT_NE(header.find("confirmed_hits"),       std::string::npos);
-    EXPECT_NE(header.find("ammo_exhaustion_count"),std::string::npos);
-    EXPECT_NE(header.find("reserve_ammo"),         std::string::npos);
+    CleanupSessionCsvFiles();
+
+    EXPECT_EQ(header_count, 1);
 }

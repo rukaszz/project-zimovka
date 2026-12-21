@@ -1,6 +1,5 @@
 #include "zimovka/statistics/RunStatisticsCollector.hpp"
 
-#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -11,8 +10,38 @@
 
 namespace zimovka{
 /**
- * @brief メンバ変数初期化
- * 
+ * @brief セッションCSVパスを生成する
+ * 2回目以降の呼び出しは何もしない
+ *
+ */
+void RunStatisticsCollector::MakeCsvPath(){
+    // csvパスが設定されていたら何もしない
+    if(!session_csv_path_.empty()){
+        return;
+    }
+    // 環境チェック
+    if(!std::filesystem::exists(PARENT_CSV_PATH)){
+        std::cerr << "The CSV path for statistical output is invalid.\n";
+        return;
+    }
+    // 現在時刻取得
+    const auto t = std::chrono::system_clock::to_time_t(
+        std::chrono::system_clock::now()
+    );
+    // 
+    std::ostringstream oss;
+    oss << PARENT_CSV_PATH << BASE_CSV_NAME
+        << std::put_time(std::localtime(&t), "_%F_%H-%M-%S")
+        << ".csv";
+    session_csv_path_ = oss.str();
+    return;
+}
+
+/**
+ * @brief 1 Run開始時に呼ぶメンバ変数初期化
+ * run_index_カウンタはセッション通算のためリセットしない
+ * セッションCSVパスの初期化はMakeCsvPath()で行うこと
+ *
  */
 void RunStatisticsCollector::Reset() noexcept{
     stats_ = RunStatistics{};
@@ -20,15 +49,26 @@ void RunStatisticsCollector::Reset() noexcept{
 }
 
 /**
+ * @brief 1 Run終了時に呼ぶ
+ * run_index_を確定してインクリメントし，終了理由を記録する
+ *
+ * @param outcome
+ */
+void RunStatisticsCollector::Finish(RunOutcome outcome) noexcept{
+    stats_.run_index_  = run_index_++;
+    stats_.run_outcome = static_cast<std::uint8_t>(outcome);
+}
+
+/**
  * @brief Tick単位での統計情報収集関数
- * 
- * @param input 
- * @param events 
- * @param gameplay 
+ *
+ * @param input
+ * @param events
+ * @param gameplay
  */
 void RunStatisticsCollector::ObserveTick(
-    const InputState& input, 
-    const GameplayTickEvents& events, 
+    const InputState& input,
+    const GameplayTickEvents& events,
     const UpdatePipeline& gameplay
 ) noexcept {
     // Tick計測
@@ -57,41 +97,32 @@ void RunStatisticsCollector::ObserveTick(
 }
 
 /**
- * @brief Application::Run()終了時に呼び出して統計情報を吐き出す
- * 
+ * @brief セッションCSVへ1行追記する
+ * ファイルが存在しない場合はヘッダ行を先頭に生成する
+ * Reset()→Finish()の順に呼んだ後に使用すること
+ *
+ * @return true 追記成功
+ * @return false session_csv_path_が未設定またはファイルオープン失敗
  */
-bool RunStatisticsCollector::OutputStatsCsv(const std::string& csv_path_str){
-    // 引数チェック
-    const std::filesystem::path csv_path = csv_path_str;
-    const std::filesystem::path parent = csv_path.parent_path();
-    if(!std::filesystem::exists(parent)){
-        std::cerr << "The CSV path for statistical output is invalid. \n";
-        return false;
-    }
-    // ファイル名に日時を付加
-    // 拡張子抜き文字列ファイル名
-    const std::string stem_str = csv_path.stem();
-    const auto now = std::chrono::system_clock::now();
-    // ローカル日時に変換
-    const auto local_time = std::chrono::system_clock::to_time_t(now);
-    // タイムスタンプ→文字列
-    std::stringstream ss;
-    ss << stem_str << std::put_time(std::localtime(&local_time), "_%F_%H-%M-%S") << ".csv";
-    // パス構成
-    const std::filesystem::path output_file_path = parent / ss.str();
-    // ファイル出力ストリーム宣言
-    std::ofstream ofs(output_file_path, std::ios::binary);
+bool RunStatisticsCollector::AppendRunToCsv(){
+    // ファイルが存在しない場合のみヘッダを書く
+    const bool write_header = !std::filesystem::exists(session_csv_path_);
+    // 追記モードでオープン
+    std::ofstream ofs(session_csv_path_, std::ios::binary | std::ios::app);
     if(!ofs){
-        std::cerr << "File streams is busy. \n";
+        std::cerr << "File stream is busy.\n";
         return false;
     }
     // ヘッダ構成
-    ofs << "simulated_ticks,shoot_pressed,shots_fired,shot_spawn_failures,";
-    ofs << "reload_started,reload_completed,confirmed_hits,ammo_exhaustion_count,";
-    ofs << "ammo_exhausted_ticks,magazine_ammo,reserve_ammo\n";
+    if(write_header){
+        ofs << "run_index,run_outcome,simulated_ticks,shoot_pressed,shots_fired,shot_spawn_failures,";
+        ofs << "reload_started,reload_completed,confirmed_hits,ammo_exhaustion_count,";
+        ofs << "ammo_exhausted_ticks,magazine_ammo,reserve_ammo\n";
+    }
     // stats_の中身を吐き出す
     ofs << stats_ << '\n';
-    
-    return ofs.good();
+
+    ofs.close();
+    return !ofs.fail();
 }
 } // namespace zimovka

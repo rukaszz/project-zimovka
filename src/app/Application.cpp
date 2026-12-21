@@ -91,6 +91,8 @@ int Application::Run(int argc, char* argv[]){
     // デバッグ文字列更新用カウンタ
     auto debug_refresh_acc = Clock::duration::zero();
 
+    
+
     running_ = true;
 
     while(running_){
@@ -184,9 +186,9 @@ int Application::Run(int argc, char* argv[]){
         CapFrameRate(frame_start);
     }
     // 終了処理
-    run_recorder_.Stop();
-    run_statistics_.OutputStatsCsv("./docs/gameplay_stats/out_tests.csv");
-
+    if(run_active_){
+        FinishRun(RunOutcome::Aborted);
+    }
     return 0;
 }
 
@@ -224,9 +226,30 @@ void Application::StartNewRun(UpdatePipeline& update_pipeline){
         seed,
         Stage1::MakeConfig()
     );
+    run_active_ = true;
     run_recorder_.Start(seed);
+    run_statistics_.MakeCsvPath();  // セッション最初のRunでのみパスを確定する
     run_statistics_.Reset();
     game_screen_ = GameScreen::Playing;
+}
+
+/**
+ * @brief ゲーム終了処理
+ * 
+ * @param outcome 
+ */
+void Application::FinishRun(RunOutcome outcome){
+    if(!run_active_){
+        return;
+    }
+    run_recorder_.Stop();
+    run_active_ = false;
+    // 終了理由の反映とrun_index_の確定
+    run_statistics_.Finish(outcome);
+    // セッションCSVへ1行追記
+    if(!run_statistics_.AppendRunToCsv()){
+        SDL_Log("Failed to save run statistics.");
+    }
 }
 
 /**
@@ -301,13 +324,12 @@ void Application::UpdatePlaying(
         run_recorder_.Stop();
         game_screen_ = GameScreen::GameOver;
     } else if(events.stage_clear_finished){
-        run_recorder_.Stop();
+        FinishRun(RunOutcome::Cleared);
         game_screen_ = GameScreen::Result;
     }
     // 最終的な記録状態を反映する
     debug_stats_.recording = run_recorder_.IsRecording();
     debug_stats_.recorded_frames = run_recorder_.GetRecord().frames.size();
-
 }
 
 /**

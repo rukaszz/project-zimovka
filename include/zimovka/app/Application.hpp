@@ -3,8 +3,10 @@
 
 #include <chrono>
 #include <cstddef>
+#include <string>
 
 #include "zimovka/app/GameScreen.hpp"
+#include "zimovka/app/RunOutcome.hpp"
 #include "zimovka/config/ScreenLayout.hpp"
 #include "zimovka/engine/rendering/RenderPipeline.hpp"
 #include "zimovka/platform/SdlContext.hpp"
@@ -47,6 +49,8 @@ private:
     SdlContext sdl_context_;
     // メインゲームループ制御
     bool running_ = true;
+    // ゲームの実行状態の管理
+    bool run_active_ = true;
     // ゲームの状態
     GameScreen game_screen_ = GameScreen::Title;
     // 入力
@@ -64,6 +68,7 @@ private:
     void ProcessEvents();
     // ゲームの開始処理
     void StartNewRun(UpdatePipeline& update_pipeline);
+    void FinishRun(RunOutcome outcome);
     // ゲームの更新: GameScreenごとに分ける
     void Update(
         float dt, 
