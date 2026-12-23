@@ -35,24 +35,24 @@ struct PipelineFixture{
 
 // AppendRunToCsv用ヘルパ
 // RunStatisticsCollector::PARENT_CSV_PATH に合わせたパス
-const std::filesystem::path kCsvDir{"./docs/gameplay_stats"};
+const std::filesystem::path CSV_DIR{"./docs/gameplay_stats"};
 
 /**
- * @brief kCsvDirを存在させる(なければ作る)
+ * @brief CSV_DIRを存在させる(なければ作る)
  */
 void EnsureCsvDir(){
-    std::filesystem::create_directories(kCsvDir);
+    std::filesystem::create_directories(CSV_DIR);
 }
 
 /**
- * @brief kCsvDir内のsession*.csvを全て削除する
+ * @brief CSV_DIR内のsession*.csvを全て削除する
  * テスト前後のクリーンアップに使用する
  */
 void CleanupSessionCsvFiles(){
-    if(!std::filesystem::exists(kCsvDir)){
+    if(!std::filesystem::exists(CSV_DIR)){
         return;
     }
-    for(const auto& entry : std::filesystem::directory_iterator(kCsvDir)){
+    for(const auto& entry : std::filesystem::directory_iterator(CSV_DIR)){
         const std::string name = entry.path().filename().string();
         if(name.starts_with("session") && name.ends_with(".csv")){
             std::filesystem::remove(entry.path());
@@ -61,14 +61,14 @@ void CleanupSessionCsvFiles(){
 }
 
 /**
- * @brief kCsvDir内のsession*.csvを1件探す
+ * @brief CSV_DIR内のsession*.csvを1件探す
  * @return 見つかったパス (見つからなければ空パス)
  */
 std::filesystem::path FindSessionCsvFile(){
-    if(!std::filesystem::exists(kCsvDir)){
+    if(!std::filesystem::exists(CSV_DIR)){
         return {};
     }
-    for(const auto& entry : std::filesystem::directory_iterator(kCsvDir)){
+    for(const auto& entry : std::filesystem::directory_iterator(CSV_DIR)){
         const std::string name = entry.path().filename().string();
         if(name.starts_with("session") && name.ends_with(".csv")){
             return entry.path();
@@ -308,6 +308,58 @@ TEST(RunStatisticsCollectorTest, ObserveTick_UpdatesMagazineAndReserveSnapshot){
     EXPECT_EQ(collector.GetStatistics().reserve_ammo,  expected.reserve_ammo);
 }
 
+/**
+ * @brief 枯渇中にReset()→再び枯渇を観測すると1回目としてカウントされるか
+ * Reset()はwas_ammo_exhausted_フラグをfalseにリセットするため，
+ * 次の枯渇は新規イベントとして記録される
+ *
+ */
+TEST(RunStatisticsCollectorTest, ObserveTick_CountsExhaustionAndRecovery){
+    // ボスが長時間出現しない設定でPipelineを起動
+    UpdatePipeline pipeline;
+    {
+        zimovka::StageConfig cfg;
+        cfg.boss_spawn_tick            = 100'000;
+        cfg.stage_clear_duration_ticks = 10;
+        pipeline.StartRun(640.0f, 720.0f, 42, cfg);
+    }
+
+    RunStatisticsCollector collector;
+
+    // 連続射撃で弾薬を枯渇させる (ammo=0 && reserve_ammo=0にさせる)
+    InputState shoot_input;
+    shoot_input.SetPressed(Action::Shoot);
+    shoot_input.SetHeld(Action::Shoot, true);
+
+    const float dt = 1.0f / 60.0f;
+    constexpr int max_ticks = 2000;
+    bool reached_exhaustion = false;
+    // ループで弾を消費
+    for(int i = 0; i < max_ticks; ++i){
+        const auto events = pipeline.UpdateTick(dt, shoot_input);
+        collector.ObserveTick(shoot_input, events, pipeline);
+
+        const auto& state = pipeline.GetPlayerWeaponSystem().GetState();
+        if(state.ammo == 0 && state.reserve_ammo == 0){
+            reached_exhaustion = true;
+            break;
+        }
+    }
+
+    ASSERT_TRUE(reached_exhaustion)
+        << "Could not exhaust ammo within " << max_ticks << " ticks";
+    EXPECT_EQ(collector.GetStatistics().ammo_exhaustion_count, 1u);
+
+    // 枯渇状態のままReset() → was_ammo_exhausted_がfalseにリセットされる
+    collector.Reset();
+    ASSERT_EQ(collector.GetStatistics().ammo_exhaustion_count, 0u);
+
+    // 再度ObserveTick()→pipelineはまだ枯渇状態→弾切れ1回目として記録される
+    const auto events_after = pipeline.UpdateTick(dt, shoot_input);
+    collector.ObserveTick(shoot_input, events_after, pipeline);
+    EXPECT_EQ(collector.GetStatistics().ammo_exhaustion_count, 1u);
+}
+
 // ──────────────────────────────────────────────────────
 // AppendRunToCsv
 // ──────────────────────────────────────────────────────
@@ -337,7 +389,7 @@ TEST(RunStatisticsCollectorTest, AppendRunToCsv_ValidDirectory_CreatesFile){
     ASSERT_TRUE(collector.AppendRunToCsv());
 
     const auto csv_path = FindSessionCsvFile();
-    EXPECT_FALSE(csv_path.empty()) << "session CSV was not created in " << kCsvDir;
+    EXPECT_FALSE(csv_path.empty()) << "session CSV was not created in " << CSV_DIR;
 
     CleanupSessionCsvFiles();
 }

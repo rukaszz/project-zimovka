@@ -169,6 +169,13 @@ TEST_F(DebugOverlayLoadTest, Update_ReturnsTrue_WithDefaultStats){
 TEST_F(DebugOverlayLoadTest, Render_DoesNotCrash_WhenLoaded){
     DebugOverlay overlay(renderer_, ZIMOVKA_TEST_FONT_PATH);
     ASSERT_TRUE(overlay.IsLoaded());
+
+    // DebusStatusへ値をセット
+    DebugStats stats{};
+    stats.ammo = 3;
+    stats.reserve_ammo = 42;
+    ASSERT_TRUE(overlay.Update(stats));
+
     EXPECT_NO_THROW(overlay.Render());
 }
 
@@ -187,7 +194,7 @@ TEST_F(DebugOverlayLoadTest, Update_BossFighting_DoesNotCrash){
     stats.boss_index       = 1;
     stats.boss_attack_step = BossAttackStep::CircleBarrage;
 
-    EXPECT_NO_THROW(overlay.Update(stats));
+    EXPECT_TRUE(overlay.Update(stats));
 }
 
 /**
@@ -203,7 +210,7 @@ TEST_F(DebugOverlayLoadTest, Update_StageCleared_DoesNotCrash){
     stats.stage_state = StageStatement::Cleared;
     stats.stage_clear_ticks_elapsed = 42;
 
-    EXPECT_NO_THROW(overlay.Update(stats));
+    EXPECT_TRUE(overlay.Update(stats));
 }
 
 /**

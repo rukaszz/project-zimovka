@@ -1,6 +1,7 @@
 #ifndef ZIMOVKA_STATISTICS_RUNSTATISTICS_HPP_
 #define ZIMOVKA_STATISTICS_RUNSTATISTICS_HPP_
 
+#include <cstddef>
 #include <cstdint>
 #include <ostream>
 
@@ -12,6 +13,8 @@ namespace zimovka{
 struct RunStatistics{
     // Runセッション
     std::uint64_t run_index_            = 0;
+    // ランダムシード
+    std::uint32_t seed                  = 0;
     // 終了理由 (RunOutcome: 0=Cleared, 1=Gameover, 2=Aborted)
     std::uint8_t  run_outcome           = 0;
     // プレイ時間
@@ -25,15 +28,24 @@ struct RunStatistics{
     std::uint64_t reload_completed      = 0;
     // 生存
     std::uint64_t confirmed_hits        = 0;
-    // 弾薬の状態
+    // 敵撃破関係
+    std::size_t enemy_hits              = 0;
+    std::size_t enemy_kills             = 0;
+    std::size_t boss_hits               = 0;
+    // Playerの弾薬の状態
     // 枯渇
     std::uint64_t ammo_exhaustion_count = 0;
     std::uint64_t ammo_exhausted_ticks  = 0;
     // 現在の弾薬
     std::uint64_t magazine_ammo         = 0;
     std::uint64_t reserve_ammo          = 0;
+    // ボス戦突入時の弾薬数
+    std::uint32_t boss_entry_total_ammo = 0;
+    // 敵の弾薬の相殺
+    std::size_t enemy_bullets_canceled  = 0;
+    // ボム発動回数
+    std::size_t bomb_used               = 0;
 };
-// csv出力用<<演算子オーバーロード
 
 /**
  * @brief 左辺がostreamなのでメンバとして定義できない
@@ -45,6 +57,7 @@ struct RunStatistics{
  */
 inline std::ostream& operator<<(std::ostream& os, const RunStatistics& stats){
     return os << stats.run_index_ << ","
+              << stats.seed << ","
               << static_cast<unsigned>(stats.run_outcome) << ","
               << stats.simulated_ticks << ","
               << stats.shoot_pressed << ","
@@ -53,10 +66,16 @@ inline std::ostream& operator<<(std::ostream& os, const RunStatistics& stats){
               << stats.reload_started << ","
               << stats.reload_completed << ","
               << stats.confirmed_hits << ","
+              << stats.enemy_hits << ","
+              << stats.enemy_kills << ","
+              << stats.boss_hits  << ","
               << stats.ammo_exhaustion_count << ","
               << stats.ammo_exhausted_ticks << ","
               << stats.magazine_ammo << ","
-              << stats.reserve_ammo;
+              << stats.reserve_ammo << ","
+              << stats.boss_entry_total_ammo << ","
+              << stats.enemy_bullets_canceled << ","
+              << stats.bomb_used;              
 }
 } // namespace zimovka
 

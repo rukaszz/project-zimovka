@@ -1,2 +1,0 @@
-run_index,run_outcome,simulated_ticks,shoot_pressed,shots_fired,shot_spawn_failures,reload_started,reload_completed,confirmed_hits,ammo_exhaustion_count,ammo_exhausted_ticks,magazine_ammo,reserve_ammo
-0,2,1595,56,32,0,5,5,1,0,0,4,30

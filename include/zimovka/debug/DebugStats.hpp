@@ -48,7 +48,7 @@ struct DebugStats{
     std::size_t multi_update_frames = 0;
     // 平均値
     float       frame_ms            = 0.0f;   // 待機時間を含む1フレーム時間
-    float       processing_ms       = 0.0f;   // 待機時間を含まない処理時間
+    float       processing_ms       = 0.0f;   // FPSキャップを覗いたフレーム時間(待機時間を含む)
     float       update_ms           = 0.0f;
     float       render_ms           = 0.0f;
     // 最大値
@@ -57,7 +57,7 @@ struct DebugStats{
     float       max_update_ms       = 0.0f;
     float       max_render_ms       = 0.0f;
     // リプレイ記録
-    bool        recording           = true;
+    bool        recording           = false;
     std::size_t recorded_frames     = 0; 
 };
 

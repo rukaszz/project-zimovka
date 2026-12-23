@@ -73,56 +73,56 @@ bool DebugOverlay::Update(const DebugStats& stats){
     // enum → 文字列変換用ラムダ
     auto boss_status_str = [](BossStatus s) -> std::string_view {
         switch(s){
-            case BossStatus::Inactive:  return "Inactive";
-            case BossStatus::Entering:  return "Entering";
-            case BossStatus::Fighting:  return "Fighting";
-            case BossStatus::Defeating: return "Defeating";
-            default:                    return "?";
+        case BossStatus::Inactive:  return "Inactive";
+        case BossStatus::Entering:  return "Entering";
+        case BossStatus::Fighting:  return "Fighting";
+        case BossStatus::Defeating: return "Defeating";
+        default:                    return "?";
         }
     };
     auto attack_step_str = [](BossAttackStep s) -> std::string_view {
         switch(s){
-            case BossAttackStep::AimedPressure:  return "Aimed";
-            case BossAttackStep::SpecialWarning: return "Special";
-            case BossAttackStep::CircleBarrage:  return "Circle";
-            case BossAttackStep::Recovery:       return "Recovery";
-            default:                             return "?";
+        case BossAttackStep::AimedPressure:  return "Aimed";
+        case BossAttackStep::SpecialWarning: return "Special";
+        case BossAttackStep::CircleBarrage:  return "Circle";
+        case BossAttackStep::Recovery:       return "Recovery";
+        default:                             return "?";
         }
     };
     auto stage_state_str = [](StageStatement s) -> std::string_view {
         switch(s){
-            case StageStatement::Normal:  return "Normal";
-            case StageStatement::Boss:    return "Boss";
-            case StageStatement::Cleared: return "Cleared";
-            default:                      return "?";
+        case StageStatement::Normal:  return "Normal";
+        case StageStatement::Boss:    return "Boss";
+        case StageStatement::Cleared: return "Cleared";
+        default:                      return "?";
         }
     };
 
     // ボス行: Inactive以外はHP/フェーズ/攻撃パターンを追加
     const std::string boss_line =
         (stats.boss_status == BossStatus::Inactive)
-        ? std::format("boss: {}", boss_status_str(stats.boss_status))
-        : std::format(
-            "boss: {}  hp {}  ph {}  {}",
-            boss_status_str(stats.boss_status),
-            stats.boss_hp,
-            stats.boss_index,
-            attack_step_str(stats.boss_attack_step)
-        );
+            ? std::format("boss: {}", boss_status_str(stats.boss_status))
+            : std::format(
+                "boss: {}  hp {}  ph {}  {}",
+                boss_status_str(stats.boss_status),
+                stats.boss_hp,
+                stats.boss_index,
+                attack_step_str(stats.boss_attack_step)
+            );
 
     // ステージ行: Clearedは経過Tick，それ以外はtick_indexを表示
     const std::string stage_line =
         (stats.stage_state == StageStatement::Cleared)
-        ? std::format(
-            "stage: {}  {} tk",
-            stage_state_str(stats.stage_state),
-            stats.stage_clear_ticks_elapsed
-        )
-        : std::format(
-            "stage: {}  tick {}",
-            stage_state_str(stats.stage_state),
-            stats.tick_index
-        );
+            ? std::format(
+                "stage: {}  {} tk",
+                stage_state_str(stats.stage_state),
+                stats.stage_clear_ticks_elapsed
+            )
+            : std::format(
+                "stage: {}  tick {}",
+                stage_state_str(stats.stage_state),
+                stats.tick_index
+            );
 
     // lines_へ格納する文字列textの作成(LINE_COUNT行分)
     const std::array<std::string, LINE_COUNT> texts{

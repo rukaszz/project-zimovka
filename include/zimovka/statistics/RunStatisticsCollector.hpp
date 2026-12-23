@@ -24,12 +24,12 @@ private:
     static constexpr std::string_view BASE_CSV_NAME   = "session";
     // セッションCSVパス(Application::Run()開始時に1回生成し全Runで共有)
     std::string session_csv_path_ = "";
+    // セッション内のRun番号(Reset()でリセットされない)
+    std::uint64_t run_index_ = 0;
     // データ記録用構造体
     RunStatistics stats_{};
     // 弾薬が枯渇した状態を記録する
     bool was_ammo_exhausted_ = false;
-    // セッション内のRun番号(Reset()でリセットされない)
-    std::uint64_t run_index_ = 0;
 
 public:
     // セッション開始時に1回呼ぶ(2回目以降は何もしない)
