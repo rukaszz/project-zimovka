@@ -73,6 +73,7 @@ set(ZIMOVKA_APP_SOURCES
     src/rendering/overlay/GameTextOverlay.cpp
     src/app/Application.cpp
     src/debug/DebugOverlay.cpp
+    src/statistics/RunStatisticsCollector.cpp
 )
 
 # ── 本体ビルド ────────────────────────────────────────

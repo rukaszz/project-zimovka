@@ -3,8 +3,10 @@
 
 #include <chrono>
 #include <cstddef>
+#include <string>
 
 #include "zimovka/app/GameScreen.hpp"
+#include "zimovka/app/RunOutcome.hpp"
 #include "zimovka/config/ScreenLayout.hpp"
 #include "zimovka/engine/rendering/RenderPipeline.hpp"
 #include "zimovka/platform/SdlContext.hpp"
@@ -17,6 +19,7 @@
 #include "zimovka/rendering/sprite/SpriteRenderer.hpp"
 #include "zimovka/rendering/texture/TextureStore.hpp"
 
+#include "zimovka/statistics/RunStatisticsCollector.hpp"
 #include "zimovka/debug/DebugStats.hpp"
 #include "zimovka/debug/DebugAccumulator.hpp"
 
@@ -46,12 +49,16 @@ private:
     SdlContext sdl_context_;
     // メインゲームループ制御
     bool running_ = true;
+    // ゲームの実行状態の管理
+    bool run_active_ = true;
     // ゲームの状態
     GameScreen game_screen_ = GameScreen::Title;
     // 入力
     InputSystem input_system_;
     // 入力記録
     RunRecorder run_recorder_;
+    // ゲームプレイ統計情報
+    RunStatisticsCollector run_statistics_;
     // デバッグ情報
     DebugStats debug_stats_;
     // デバッグ統計の累積(0.25s毎にflushして平均・最大値を計算)
@@ -61,6 +68,7 @@ private:
     void ProcessEvents();
     // ゲームの開始処理
     void StartNewRun(UpdatePipeline& update_pipeline);
+    void FinishRun(RunOutcome outcome);
     // ゲームの更新: GameScreenごとに分ける
     void Update(
         float dt, 
